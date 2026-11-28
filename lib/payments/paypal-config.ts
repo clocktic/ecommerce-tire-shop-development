@@ -1,4 +1,4 @@
-export const PAYPAL_CHECKOUT_ENABLED = false
+export const PAYPAL_CHECKOUT_ENABLED = true
 
 export const PAYPAL_CLIENT_ID =
   process.env.NEXT_PUBLIC_PAYPAL_CLIENT_ID ||
