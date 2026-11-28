@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils"
 
 export type PaymentChoice = "zen" | "ngenius" | "sepa" | "card" | "paypal"
 
-export const SHOPIFY_CHECKOUT_ENABLED = false
+export const SHOPIFY_CHECKOUT_ENABLED = true
 
 interface Copy {
   heading: string

@@ -9,6 +9,7 @@ import { PayButton } from "@/components/checkout/pay-button"
 import {
   getPaymentMethodCopy,
   PaymentMethodSelector,
+  SHOPIFY_CHECKOUT_ENABLED,
   type PaymentChoice,
 } from "@/components/checkout/payment-method-selector"
 import { PayPalOrderButtons } from "@/components/checkout/paypal-buttons"
@@ -37,7 +38,13 @@ export function CheckoutForm() {
   const { data: session } = useSession()
   const [accepted, setAccepted] = useState(false)
   const [paymentChoice, setPaymentChoice] = useState<PaymentChoice>(
-    market === "eu" ? "ngenius" : "paypal",
+    market === "eu"
+      ? "ngenius"
+      : PAYPAL_CHECKOUT_ENABLED
+        ? "paypal"
+        : SHOPIFY_CHECKOUT_ENABLED
+          ? "card"
+          : "zen",
   )
   const [failed, setFailed] = useState(false)
   const [placed, setPlaced] = useState(false)
