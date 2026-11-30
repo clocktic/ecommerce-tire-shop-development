@@ -4,6 +4,7 @@ import { and, desc, eq, inArray } from "drizzle-orm"
 import { db } from "@/lib/db"
 import { orderItems, orders, type OrderItemRow, type OrderRow } from "@/lib/db/schema"
 import { syncNgeniusOrderStatus } from "@/lib/payments/ngenius"
+import { syncSquareOrderStatus } from "@/lib/payments/square"
 import { syncStripeOrderStatus } from "@/lib/payments/stripe"
 
 export type OrderWithItems = OrderRow & { items: OrderItemRow[] }
@@ -36,6 +37,12 @@ export async function getOrderByNumber(orderNumber: string, stripeSessionId?: st
   }
   if (row.status === "pending" && row.market === "eu") {
     const synced = await syncNgeniusOrderStatus(row)
+    if (synced.status === "paid") {
+      row.status = "paid"
+    }
+  }
+  if (row.status === "pending" && row.market === "us") {
+    const synced = await syncSquareOrderStatus(row)
     if (synced.status === "paid") {
       row.status = "paid"
     }
