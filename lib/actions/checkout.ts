@@ -14,7 +14,7 @@ import { fmt } from "@/lib/i18n/fmt"
 import { MARKETS, formatPrice } from "@/lib/markets"
 import { computeMemberDiscountCents } from "@/lib/member-discount"
 import { createNgeniusHostedOrder } from "@/lib/payments/ngenius"
-import { buildOrderNotes, SEPA_NOTE_TAG } from "@/lib/payments/sepa"
+import { buildOrderNotes, SEPA_CHECKOUT_ENABLED, SEPA_NOTE_TAG } from "@/lib/payments/sepa"
 import { createShopifyCheckoutSession } from "@/lib/payments/shopify"
 import { createSquarePaymentLink, SQUARE_CHECKOUT_ENABLED } from "@/lib/payments/square"
 import { createZenHostedForm } from "@/lib/payments/zen"
@@ -110,7 +110,7 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResu
   const totalCents = Math.max(0, subtotalCents - discountCents) + shippingCents
   const orderNumber = newOrderNumber(store.market)
 
-  const isSepa = store.market === "eu" && input.paymentProvider === "sepa"
+  const isSepa = SEPA_CHECKOUT_ENABLED && store.market === "eu" && input.paymentProvider === "sepa"
 
   await db.insert(orders).values({
     id: orderId,
