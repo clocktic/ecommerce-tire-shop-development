@@ -7,7 +7,7 @@ import { db } from "@/lib/db"
 import { orderItems, orders, type OrderRow } from "@/lib/db/schema"
 import { confirmOrderPayment } from "@/lib/payments/confirm"
 
-export const SQUARE_CHECKOUT_ENABLED = true
+export const SQUARE_CHECKOUT_ENABLED = false
 
 const DEFAULT_SQUARE_API_URL = "https://connect.squareup.com"
 const DEFAULT_SQUARE_LOCATION_ID = "LK28P3Q8ERT3H"

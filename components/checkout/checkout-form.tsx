@@ -42,7 +42,7 @@ export function CheckoutForm() {
       ? "ngenius"
       : PAYPAL_CHECKOUT_ENABLED
         ? "paypal"
-        : "square",
+        : "card",
   )
   const [failed, setFailed] = useState(false)
   const [placed, setPlaced] = useState(false)

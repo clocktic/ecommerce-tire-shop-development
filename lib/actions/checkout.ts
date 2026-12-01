@@ -16,7 +16,7 @@ import { computeMemberDiscountCents } from "@/lib/member-discount"
 import { createNgeniusHostedOrder } from "@/lib/payments/ngenius"
 import { buildOrderNotes, SEPA_NOTE_TAG } from "@/lib/payments/sepa"
 import { createShopifyCheckoutSession } from "@/lib/payments/shopify"
-import { createSquarePaymentLink } from "@/lib/payments/square"
+import { createSquarePaymentLink, SQUARE_CHECKOUT_ENABLED } from "@/lib/payments/square"
 import { createZenHostedForm } from "@/lib/payments/zen"
 import { POLICIES } from "@/lib/policies"
 import { notifyTelegramNewOrder } from "@/lib/telegram"
@@ -144,9 +144,10 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResu
     !isSepa &&
     (input.paymentProvider === "ngenius" || input.paymentProvider === undefined)
   const isSquare =
+    SQUARE_CHECKOUT_ENABLED &&
     store.market === "us" &&
     !isPayPal &&
-    (input.paymentProvider === "square" || input.paymentProvider === undefined)
+    input.paymentProvider === "square"
   const isZen =
     store.market === "us" &&
     !isPayPal &&
