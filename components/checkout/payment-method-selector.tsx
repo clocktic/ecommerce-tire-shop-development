@@ -9,7 +9,8 @@ import { cn } from "@/lib/utils"
 
 export type PaymentChoice = "square" | "zen" | "ngenius" | "sepa" | "card" | "paypal"
 
-export const SHOPIFY_CHECKOUT_ENABLED = true
+export const SHOPIFY_CHECKOUT_ENABLED = false
+export const ZEN_CHECKOUT_ENABLED = false
 
 interface Copy {
   heading: string
@@ -36,9 +37,9 @@ const COPY: Record<ContentLang, Copy> = {
   en: {
     heading: "Payment method",
     squareTitle: "Card, Apple Pay, Google Pay, Cash App, Afterpay & Bank",
-    squareSub: "Pay securely via Square with Visa, Mastercard, Amex, Discover, Apple Pay, Google Pay, Cash App Pay, Afterpay or ACH bank transfer",
-    squareCta: "Continue to Square Checkout",
-    squareRedirectNote: "Redirects to Square's encrypted checkout page with all payment options.",
+    squareSub: "Pay securely with Visa, Mastercard, Amex, Discover, Apple Pay, Google Pay, Cash App Pay, Afterpay or ACH bank transfer",
+    squareCta: "Continue to Payment",
+    squareRedirectNote: "Redirects to our encrypted checkout page with all payment options.",
     ngeniusTitle: "Credit / Debit Card",
     ngeniusSub: "Pay securely by Visa or Mastercard with 3D Secure protection",
     ngeniusCta: "Pay by card",
@@ -56,9 +57,9 @@ const COPY: Record<ContentLang, Copy> = {
   de: {
     heading: "Zahlungsart",
     squareTitle: "Karte, Apple Pay, Google Pay, Cash App, Afterpay & Bank",
-    squareSub: "Sicher über Square mit Visa, Mastercard, Amex, Discover, Apple Pay, Google Pay, Cash App Pay, Afterpay oder Banküberweisung bezahlen",
-    squareCta: "Weiter zu Square Checkout",
-    squareRedirectNote: "Leitet zur verschlüsselten Square-Bezahlseite mit allen Zahlungsoptionen weiter.",
+    squareSub: "Sicher mit Visa, Mastercard, Amex, Discover, Apple Pay, Google Pay, Cash App Pay, Afterpay oder Banküberweisung bezahlen",
+    squareCta: "Weiter zur Zahlung",
+    squareRedirectNote: "Leitet zur verschlüsselten Bezahlseite mit allen Zahlungsoptionen weiter.",
     ngeniusTitle: "Kredit- / Debitkarte",
     ngeniusSub: "Sicher mit Visa oder Mastercard und 3D-Secure-Schutz bezahlen",
     ngeniusCta: "Mit Karte bezahlen",
@@ -76,9 +77,9 @@ const COPY: Record<ContentLang, Copy> = {
   fr: {
     heading: "Mode de paiement",
     squareTitle: "Carte, Apple Pay, Google Pay, Cash App, Afterpay & Banque",
-    squareSub: "Payez en toute sécurité via Square par Visa, Mastercard, Amex, Discover, Apple Pay, Google Pay, Cash App Pay, Afterpay ou virement bancaire",
-    squareCta: "Continuer vers Square Checkout",
-    squareRedirectNote: "Redirige vers la page sécurisée Square avec toutes les options de paiement.",
+    squareSub: "Payez en toute sécurité par Visa, Mastercard, Amex, Discover, Apple Pay, Google Pay, Cash App Pay, Afterpay ou virement bancaire",
+    squareCta: "Continuer vers le paiement",
+    squareRedirectNote: "Redirige vers notre page de paiement sécurisée avec toutes les options.",
     ngeniusTitle: "Carte bancaire",
     ngeniusSub: "Payez en toute sécurité par Visa ou Mastercard avec protection 3D Secure",
     ngeniusCta: "Payer par carte",
@@ -96,9 +97,9 @@ const COPY: Record<ContentLang, Copy> = {
   it: {
     heading: "Metodo di pagamento",
     squareTitle: "Carta, Apple Pay, Google Pay, Cash App, Afterpay e Banca",
-    squareSub: "Paga in sicurezza tramite Square con Visa, Mastercard, Amex, Discover, Apple Pay, Google Pay, Cash App Pay, Afterpay o bonifico bancario",
-    squareCta: "Continua su Square Checkout",
-    squareRedirectNote: "Reindirizza alla pagina sicura di Square con tutte le opzioni di pagamento.",
+    squareSub: "Paga in sicurezza con Visa, Mastercard, Amex, Discover, Apple Pay, Google Pay, Cash App Pay, Afterpay o bonifico bancario",
+    squareCta: "Continua al pagamento",
+    squareRedirectNote: "Reindirizza alla pagina di pagamento crittografata con tutte le opzioni.",
     ngeniusTitle: "Carta di credito / debito",
     ngeniusSub: "Paga in sicurezza con Visa o Mastercard con protezione 3D Secure",
     ngeniusCta: "Paga con carta",
@@ -116,9 +117,9 @@ const COPY: Record<ContentLang, Copy> = {
   es: {
     heading: "Método de pago",
     squareTitle: "Tarjeta, Apple Pay, Google Pay, Cash App, Afterpay y Banco",
-    squareSub: "Paga de forma segura con Square usando Visa, Mastercard, Amex, Discover, Apple Pay, Google Pay, Cash App Pay, Afterpay o transferencia bancaria",
-    squareCta: "Continuar a Square Checkout",
-    squareRedirectNote: "Redirige a la página cifrada de Square con todas las opciones de pago.",
+    squareSub: "Paga de forma segura con Visa, Mastercard, Amex, Discover, Apple Pay, Google Pay, Cash App Pay, Afterpay o transferencia bancaria",
+    squareCta: "Continuar al pago",
+    squareRedirectNote: "Redirige a nuestra página de pago cifrada con todas las opciones.",
     ngeniusTitle: "Tarjeta de crédito / débito",
     ngeniusSub: "Paga de forma segura con Visa o Mastercard con protección 3D Secure",
     ngeniusCta: "Pagar con tarjeta",
@@ -136,9 +137,9 @@ const COPY: Record<ContentLang, Copy> = {
   "es-419": {
     heading: "Método de pago",
     squareTitle: "Tarjeta, Apple Pay, Google Pay, Cash App, Afterpay y Banco",
-    squareSub: "Paga de forma segura con Square usando Visa, Mastercard, Amex, Discover, Apple Pay, Google Pay, Cash App Pay, Afterpay o transferencia bancaria ACH",
-    squareCta: "Continuar a Square Checkout",
-    squareRedirectNote: "Redirige a la página cifrada de Square con todas las opciones de pago.",
+    squareSub: "Paga de forma segura con Visa, Mastercard, Amex, Discover, Apple Pay, Google Pay, Cash App Pay, Afterpay o transferencia bancaria ACH",
+    squareCta: "Continuar al pago",
+    squareRedirectNote: "Redirige a nuestra página de pago cifrada con todas las opciones.",
     ngeniusTitle: "Tarjeta de crédito / débito",
     ngeniusSub: "Paga de forma segura con Visa o Mastercard con protección 3D Secure",
     ngeniusCta: "Pagar con tarjeta",
@@ -156,9 +157,9 @@ const COPY: Record<ContentLang, Copy> = {
   nl: {
     heading: "Betaalmethode",
     squareTitle: "Kaart, Apple Pay, Google Pay, Cash App, Afterpay & Bank",
-    squareSub: "Betaal veilig via Square met Visa, Mastercard, Amex, Discover, Apple Pay, Google Pay, Cash App Pay, Afterpay of bankoverschrijving",
-    squareCta: "Doorgaan naar Square Checkout",
-    squareRedirectNote: "Leidt door naar de versleutelde Square-betaalpagina met alle betaalopties.",
+    squareSub: "Betaal veilig met Visa, Mastercard, Amex, Discover, Apple Pay, Google Pay, Cash App Pay, Afterpay of bankoverschrijving",
+    squareCta: "Doorgaan naar betalen",
+    squareRedirectNote: "Leidt door naar onze versleutelde betaalpagina met alle betaalopties.",
     ngeniusTitle: "Creditcard / Betaalkaart",
     ngeniusSub: "Betaal veilig met Visa of Mastercard met 3D Secure-beveiliging",
     ngeniusCta: "Betalen met kaart",
@@ -205,7 +206,7 @@ export function PaymentMethodSelector({
   paypalAction: React.ReactNode
 }) {
   const showSquare = market === "us" && Boolean(squareAction)
-  const showZen = market === "us" && Boolean(zenAction)
+  const showZen = ZEN_CHECKOUT_ENABLED && market === "us" && Boolean(zenAction)
   const showNgenius = market === "eu" && Boolean(ngeniusAction)
   const showSepa = market === "eu" && Boolean(sepaAction)
   const showCard = SHOPIFY_CHECKOUT_ENABLED && Boolean(cardAction)
