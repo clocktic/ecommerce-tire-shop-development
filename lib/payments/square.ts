@@ -201,8 +201,7 @@ export async function createSquarePaymentLink(
 
   const redirectUrl = `${COMPANY.url}/api/payments/square/return?order=${encodeURIComponent(order.orderNumber)}`
 
-  const requestBody = {
-    idempotency_key: crypto.randomUUID(),
+  const baseRequestBody = {
     description: `Order ${order.orderNumber}`,
     order: squareOrderPayload,
     checkout_options: {
@@ -216,20 +215,36 @@ export async function createSquarePaymentLink(
         bank_account: true,
       },
     },
-    pre_populated_data: prePopulatedData,
   }
 
-  const res = await fetch(`${cfg.apiUrl}/v2/online-checkout/payment-links`, {
-    method: "POST",
-    headers: squareHeaders(cfg.accessToken),
-    body: JSON.stringify(requestBody),
-    cache: "no-store",
-  })
-
-  const data = (await res.json().catch(() => null)) as {
+  type SquareCreateLinkResponse = {
     payment_link?: { id?: string; url?: string; long_url?: string; order_id?: string }
-    errors?: { detail?: string; code?: string }[]
-  } | null
+    errors?: { detail?: string; code?: string; field?: string }[]
+  }
+
+  const submitPaymentLink = async (includePrePopulated: boolean) => {
+    const body = includePrePopulated
+      ? { idempotency_key: crypto.randomUUID(), ...baseRequestBody, pre_populated_data: prePopulatedData }
+      : { idempotency_key: crypto.randomUUID(), ...baseRequestBody }
+
+    const res = await fetch(`${cfg.apiUrl}/v2/online-checkout/payment-links`, {
+      method: "POST",
+      headers: squareHeaders(cfg.accessToken),
+      body: JSON.stringify(body),
+      cache: "no-store",
+    })
+    const data = (await res.json().catch(() => null)) as SquareCreateLinkResponse | null
+    return { res, data }
+  }
+
+  let { res, data } = await submitPaymentLink(true)
+
+  // Retry without pre_populated_data if Square rejects buyer_email, phone, or address format
+  if (!res.ok && res.status === 400) {
+    const firstDetail = data?.errors?.[0]?.detail || "HTTP 400"
+    console.warn("[square] Retrying CreatePaymentLink without pre_populated_data:", firstDetail)
+    ;({ res, data } = await submitPaymentLink(false))
+  }
 
   const forwardUrl = data?.payment_link?.url || data?.payment_link?.long_url || ""
   const squareOrderId = data?.payment_link?.order_id || ""
