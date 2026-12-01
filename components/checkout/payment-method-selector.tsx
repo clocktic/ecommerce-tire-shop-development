@@ -9,7 +9,8 @@ import { cn } from "@/lib/utils"
 
 export type PaymentChoice = "square" | "zen" | "ngenius" | "sepa" | "card" | "paypal"
 
-export const SHOPIFY_CHECKOUT_ENABLED = false
+export const SHOPIFY_CHECKOUT_ENABLED = true
+export const SQUARE_CHECKOUT_ENABLED = false
 export const ZEN_CHECKOUT_ENABLED = false
 
 interface Copy {
@@ -205,7 +206,7 @@ export function PaymentMethodSelector({
   cardAction: React.ReactNode
   paypalAction: React.ReactNode
 }) {
-  const showSquare = market === "us" && Boolean(squareAction)
+  const showSquare = SQUARE_CHECKOUT_ENABLED && market === "us" && Boolean(squareAction)
   const showZen = ZEN_CHECKOUT_ENABLED && market === "us" && Boolean(zenAction)
   const showNgenius = market === "eu" && Boolean(ngeniusAction)
   const showSepa = market === "eu" && Boolean(sepaAction)
