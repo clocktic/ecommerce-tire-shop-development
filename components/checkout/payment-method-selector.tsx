@@ -212,10 +212,10 @@ export function PaymentMethodSelector({
   const showCard = SHOPIFY_CHECKOUT_ENABLED && Boolean(cardAction)
   const isUs = market === "us"
   const fallbackChoice: PaymentChoice =
-    showSquare
-      ? "square"
-      : isUs && PAYPAL_CHECKOUT_ENABLED
-        ? "paypal"
+    isUs && PAYPAL_CHECKOUT_ENABLED
+      ? "paypal"
+      : showSquare
+        ? "square"
         : showCard && isUs
           ? "card"
           : showZen
@@ -466,8 +466,8 @@ export function PaymentMethodSelector({
       </div>
 
       <div className="flex flex-col gap-2.5">
-        {isUs && squareBlock}
         {isUs && paypalBlock}
+        {isUs && squareBlock}
         {isUs && cardBlock}
         {showZen && (
           <div
