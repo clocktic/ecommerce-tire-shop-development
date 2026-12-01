@@ -34,6 +34,7 @@ export function OrderPayPalSection({
   sepaReportedAt?: string | null
 }) {
   const router = useRouter()
+  const [loadingSquare, setLoadingSquare] = useState(false)
   const [loadingShopify, setLoadingShopify] = useState(false)
   const [loadingNgenius, setLoadingNgenius] = useState(false)
   const [loadingZen, setLoadingZen] = useState(false)
@@ -44,6 +45,28 @@ export function OrderPayPalSection({
       window.open(url, "_blank", "noopener,noreferrer")
     } else {
       window.location.assign(url)
+    }
+  }
+
+  const handleSquarePay = async () => {
+    if (loadingSquare) return
+    setLoadingSquare(true)
+    try {
+      const res = await fetch("/api/payments/square/checkout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ orderNumber }),
+      })
+      const data = (await res.json()) as {
+        ok?: boolean
+        forwardUrl?: string
+      }
+      if (res.ok && data.ok && data.forwardUrl) {
+        redirectTo(data.forwardUrl)
+        return
+      }
+    } finally {
+      setLoadingSquare(false)
     }
   }
 
@@ -119,6 +142,17 @@ export function OrderPayPalSection({
         lang={lang}
         market={market}
         defaultChoice={defaultChoice}
+        squareAction={
+          !isEu ? (
+            <PayButton
+              type="button"
+              pending={loadingSquare}
+              onClick={handleSquarePay}
+            >
+              {getPaymentMethodCopy(lang).squareCta}
+            </PayButton>
+          ) : undefined
+        }
         zenAction={
           !isEu ? (
             <PayButton

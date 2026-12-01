@@ -7,12 +7,16 @@ import { PAYPAL_CHECKOUT_ENABLED } from "@/lib/payments/paypal-config"
 import { getSepaCopy } from "@/lib/payments/sepa"
 import { cn } from "@/lib/utils"
 
-export type PaymentChoice = "zen" | "ngenius" | "sepa" | "card" | "paypal"
+export type PaymentChoice = "square" | "zen" | "ngenius" | "sepa" | "card" | "paypal"
 
 export const SHOPIFY_CHECKOUT_ENABLED = true
 
 interface Copy {
   heading: string
+  squareTitle: string
+  squareSub: string
+  squareCta: string
+  squareRedirectNote: string
   ngeniusTitle: string
   ngeniusSub: string
   ngeniusCta: string
@@ -31,6 +35,10 @@ interface Copy {
 const COPY: Record<ContentLang, Copy> = {
   en: {
     heading: "Payment method",
+    squareTitle: "Card, Apple Pay, Google Pay, Cash App, Afterpay & Bank",
+    squareSub: "Pay securely via Square with Visa, Mastercard, Amex, Discover, Apple Pay, Google Pay, Cash App Pay, Afterpay or ACH bank transfer",
+    squareCta: "Continue to Square Checkout",
+    squareRedirectNote: "Redirects to Square's encrypted checkout page with all payment options.",
     ngeniusTitle: "Credit / Debit Card",
     ngeniusSub: "Pay securely by Visa or Mastercard with 3D Secure protection",
     ngeniusCta: "Pay by card",
@@ -47,6 +55,10 @@ const COPY: Record<ContentLang, Copy> = {
   },
   de: {
     heading: "Zahlungsart",
+    squareTitle: "Karte, Apple Pay, Google Pay, Cash App, Afterpay & Bank",
+    squareSub: "Sicher über Square mit Visa, Mastercard, Amex, Discover, Apple Pay, Google Pay, Cash App Pay, Afterpay oder Banküberweisung bezahlen",
+    squareCta: "Weiter zu Square Checkout",
+    squareRedirectNote: "Leitet zur verschlüsselten Square-Bezahlseite mit allen Zahlungsoptionen weiter.",
     ngeniusTitle: "Kredit- / Debitkarte",
     ngeniusSub: "Sicher mit Visa oder Mastercard und 3D-Secure-Schutz bezahlen",
     ngeniusCta: "Mit Karte bezahlen",
@@ -63,6 +75,10 @@ const COPY: Record<ContentLang, Copy> = {
   },
   fr: {
     heading: "Mode de paiement",
+    squareTitle: "Carte, Apple Pay, Google Pay, Cash App, Afterpay & Banque",
+    squareSub: "Payez en toute sécurité via Square par Visa, Mastercard, Amex, Discover, Apple Pay, Google Pay, Cash App Pay, Afterpay ou virement bancaire",
+    squareCta: "Continuer vers Square Checkout",
+    squareRedirectNote: "Redirige vers la page sécurisée Square avec toutes les options de paiement.",
     ngeniusTitle: "Carte bancaire",
     ngeniusSub: "Payez en toute sécurité par Visa ou Mastercard avec protection 3D Secure",
     ngeniusCta: "Payer par carte",
@@ -79,6 +95,10 @@ const COPY: Record<ContentLang, Copy> = {
   },
   it: {
     heading: "Metodo di pagamento",
+    squareTitle: "Carta, Apple Pay, Google Pay, Cash App, Afterpay e Banca",
+    squareSub: "Paga in sicurezza tramite Square con Visa, Mastercard, Amex, Discover, Apple Pay, Google Pay, Cash App Pay, Afterpay o bonifico bancario",
+    squareCta: "Continua su Square Checkout",
+    squareRedirectNote: "Reindirizza alla pagina sicura di Square con tutte le opzioni di pagamento.",
     ngeniusTitle: "Carta di credito / debito",
     ngeniusSub: "Paga in sicurezza con Visa o Mastercard con protezione 3D Secure",
     ngeniusCta: "Paga con carta",
@@ -95,6 +115,10 @@ const COPY: Record<ContentLang, Copy> = {
   },
   es: {
     heading: "Método de pago",
+    squareTitle: "Tarjeta, Apple Pay, Google Pay, Cash App, Afterpay y Banco",
+    squareSub: "Paga de forma segura con Square usando Visa, Mastercard, Amex, Discover, Apple Pay, Google Pay, Cash App Pay, Afterpay o transferencia bancaria",
+    squareCta: "Continuar a Square Checkout",
+    squareRedirectNote: "Redirige a la página cifrada de Square con todas las opciones de pago.",
     ngeniusTitle: "Tarjeta de crédito / débito",
     ngeniusSub: "Paga de forma segura con Visa o Mastercard con protección 3D Secure",
     ngeniusCta: "Pagar con tarjeta",
@@ -111,6 +135,10 @@ const COPY: Record<ContentLang, Copy> = {
   },
   "es-419": {
     heading: "Método de pago",
+    squareTitle: "Tarjeta, Apple Pay, Google Pay, Cash App, Afterpay y Banco",
+    squareSub: "Paga de forma segura con Square usando Visa, Mastercard, Amex, Discover, Apple Pay, Google Pay, Cash App Pay, Afterpay o transferencia bancaria ACH",
+    squareCta: "Continuar a Square Checkout",
+    squareRedirectNote: "Redirige a la página cifrada de Square con todas las opciones de pago.",
     ngeniusTitle: "Tarjeta de crédito / débito",
     ngeniusSub: "Paga de forma segura con Visa o Mastercard con protección 3D Secure",
     ngeniusCta: "Pagar con tarjeta",
@@ -127,6 +155,10 @@ const COPY: Record<ContentLang, Copy> = {
   },
   nl: {
     heading: "Betaalmethode",
+    squareTitle: "Kaart, Apple Pay, Google Pay, Cash App, Afterpay & Bank",
+    squareSub: "Betaal veilig via Square met Visa, Mastercard, Amex, Discover, Apple Pay, Google Pay, Cash App Pay, Afterpay of bankoverschrijving",
+    squareCta: "Doorgaan naar Square Checkout",
+    squareRedirectNote: "Leidt door naar de versleutelde Square-betaalpagina met alle betaalopties.",
     ngeniusTitle: "Creditcard / Betaalkaart",
     ngeniusSub: "Betaal veilig met Visa of Mastercard met 3D Secure-beveiliging",
     ngeniusCta: "Betalen met kaart",
@@ -153,6 +185,7 @@ export function PaymentMethodSelector({
   choice: controlledChoice,
   defaultChoice: initialChoice,
   onChoiceChange,
+  squareAction,
   zenAction,
   ngeniusAction,
   sepaAction,
@@ -164,43 +197,49 @@ export function PaymentMethodSelector({
   choice?: PaymentChoice
   defaultChoice?: PaymentChoice
   onChoiceChange?: (choice: PaymentChoice) => void
+  squareAction?: React.ReactNode
   zenAction?: React.ReactNode
   ngeniusAction?: React.ReactNode
   sepaAction?: React.ReactNode
   cardAction: React.ReactNode
   paypalAction: React.ReactNode
 }) {
+  const showSquare = market === "us" && Boolean(squareAction)
   const showZen = market === "us" && Boolean(zenAction)
   const showNgenius = market === "eu" && Boolean(ngeniusAction)
   const showSepa = market === "eu" && Boolean(sepaAction)
   const showCard = SHOPIFY_CHECKOUT_ENABLED && Boolean(cardAction)
   const isUs = market === "us"
   const fallbackChoice: PaymentChoice =
-    isUs && PAYPAL_CHECKOUT_ENABLED
-      ? "paypal"
-      : showCard && isUs
-        ? "card"
-        : showZen
-          ? "zen"
-          : showNgenius
-            ? "ngenius"
-            : showCard
-              ? "card"
-              : "paypal"
+    showSquare
+      ? "square"
+      : isUs && PAYPAL_CHECKOUT_ENABLED
+        ? "paypal"
+        : showCard && isUs
+          ? "card"
+          : showZen
+            ? "zen"
+            : showNgenius
+              ? "ngenius"
+              : showCard
+                ? "card"
+                : "paypal"
   const [internalChoice, setInternalChoice] = useState<PaymentChoice>(initialChoice ?? fallbackChoice)
   const rawChoice = controlledChoice ?? internalChoice
   const choice: PaymentChoice =
-    rawChoice === "zen" && !showZen
+    rawChoice === "square" && !showSquare
       ? fallbackChoice
-      : rawChoice === "ngenius" && !showNgenius
+      : rawChoice === "zen" && !showZen
         ? fallbackChoice
-        : rawChoice === "sepa" && !showSepa
+        : rawChoice === "ngenius" && !showNgenius
           ? fallbackChoice
-          : rawChoice === "card" && !showCard
+          : rawChoice === "sepa" && !showSepa
             ? fallbackChoice
-            : rawChoice === "paypal" && !PAYPAL_CHECKOUT_ENABLED
+            : rawChoice === "card" && !showCard
               ? fallbackChoice
-              : rawChoice
+              : rawChoice === "paypal" && !PAYPAL_CHECKOUT_ENABLED
+                ? fallbackChoice
+                : rawChoice
   const setChoice = (next: PaymentChoice) => {
     setInternalChoice(next)
     onChoiceChange?.(next)
@@ -343,6 +382,80 @@ export function PaymentMethodSelector({
     </div>
   ) : null
 
+  const squareBlock = showSquare ? (
+    <div
+      key="square"
+      className={cn(
+        "rounded-lg border transition-colors",
+        choice === "square"
+          ? "border-primary/80 bg-secondary/45 shadow-[0_0_0_1px_rgba(220,38,38,0.25)]"
+          : "border-border bg-secondary/20 hover:border-border/80",
+      )}
+    >
+      <button
+        type="button"
+        onClick={() => setChoice("square")}
+        className="flex w-full items-start gap-2.5 p-3 text-left sm:gap-3 sm:p-3.5"
+      >
+        <span
+          className={cn(
+            "mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full border",
+            choice === "square"
+              ? "border-primary bg-primary text-primary-foreground"
+              : "border-muted-foreground/50",
+          )}
+          aria-hidden="true"
+        >
+          {choice === "square" && <span className="size-1.5 rounded-full bg-white" />}
+        </span>
+        <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+          <span className="text-sm font-semibold leading-snug text-foreground">
+            {c.squareTitle}
+          </span>
+          <div className="flex flex-wrap items-center gap-1">
+            <span className="rounded border border-border/80 bg-background/80 px-1.5 py-0.5 font-mono text-[10px] font-bold tracking-tight text-foreground">
+              VISA
+            </span>
+            <span className="rounded border border-border/80 bg-background/80 px-1.5 py-0.5 font-mono text-[10px] font-bold tracking-tight text-foreground">
+              MC
+            </span>
+            <span className="rounded border border-border/80 bg-background/80 px-1.5 py-0.5 font-mono text-[10px] font-bold tracking-tight text-foreground">
+              AMEX
+            </span>
+            <span className="rounded border border-border/80 bg-background/80 px-1.5 py-0.5 font-mono text-[10px] font-bold tracking-tight text-foreground">
+              Discover
+            </span>
+            <span className="rounded border border-border/80 bg-background/80 px-1.5 py-0.5 font-mono text-[10px] font-semibold tracking-tight text-foreground">
+              Apple Pay
+            </span>
+            <span className="rounded border border-border/80 bg-background/80 px-1.5 py-0.5 font-mono text-[10px] font-semibold tracking-tight text-foreground">
+              G Pay
+            </span>
+            <span className="rounded bg-[#00D632] px-1.5 py-0.5 font-mono text-[10px] font-extrabold tracking-tight text-black">
+              Cash App
+            </span>
+            <span className="rounded bg-[#B2FCE4] px-1.5 py-0.5 font-mono text-[10px] font-extrabold tracking-tight text-black">
+              Afterpay
+            </span>
+            <span className="rounded border border-border/80 bg-background/80 px-1.5 py-0.5 font-mono text-[10px] font-semibold tracking-tight text-foreground">
+              Bank ACH
+            </span>
+          </div>
+          <p className="text-xs leading-snug text-muted-foreground">{c.squareSub}</p>
+        </div>
+      </button>
+
+      {choice === "square" && (
+        <div className="flex flex-col gap-2 border-t border-border/60 px-3 pt-3 pb-3 sm:px-3.5 sm:pb-3.5">
+          {squareAction}
+          <p className="text-center text-[11px] leading-snug text-muted-foreground">
+            {c.squareRedirectNote}
+          </p>
+        </div>
+      )}
+    </div>
+  ) : null
+
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-center justify-between">
@@ -352,6 +465,7 @@ export function PaymentMethodSelector({
       </div>
 
       <div className="flex flex-col gap-2.5">
+        {isUs && squareBlock}
         {isUs && paypalBlock}
         {isUs && cardBlock}
         {showZen && (

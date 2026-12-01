@@ -40,11 +40,7 @@ export function CheckoutForm() {
   const [paymentChoice, setPaymentChoice] = useState<PaymentChoice>(
     market === "eu"
       ? "ngenius"
-      : PAYPAL_CHECKOUT_ENABLED
-        ? "paypal"
-        : SHOPIFY_CHECKOUT_ENABLED
-          ? "card"
-          : "zen",
+      : "square",
   )
   const [failed, setFailed] = useState(false)
   const [placed, setPlaced] = useState(false)
@@ -106,9 +102,11 @@ export function CheckoutForm() {
                 ? "sepa"
                 : market === "eu" && paymentChoice === "ngenius"
                   ? "ngenius"
-                  : market === "us" && paymentChoice === "zen"
-                    ? "zen"
-                    : "shopify",
+                  : market === "us" && paymentChoice === "square"
+                    ? "square"
+                    : market === "us" && paymentChoice === "zen"
+                      ? "zen"
+                      : "shopify",
           })
           if (!result.ok) {
             setFailed(true)
@@ -249,6 +247,15 @@ export function CheckoutForm() {
           market={market}
           choice={paymentChoice}
           onChoiceChange={setPaymentChoice}
+          squareAction={
+            !isEu ? (
+              <PayButton pending={pending}>
+                {pending
+                  ? x.checkout.placing
+                  : getPaymentMethodCopy(store.lang).squareCta}
+              </PayButton>
+            ) : undefined
+          }
           zenAction={
             !isEu ? (
               <PayButton pending={pending}>

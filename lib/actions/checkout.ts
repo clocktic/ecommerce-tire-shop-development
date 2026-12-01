@@ -16,6 +16,7 @@ import { computeMemberDiscountCents } from "@/lib/member-discount"
 import { createNgeniusHostedOrder } from "@/lib/payments/ngenius"
 import { buildOrderNotes, SEPA_NOTE_TAG } from "@/lib/payments/sepa"
 import { createShopifyCheckoutSession } from "@/lib/payments/shopify"
+import { createSquarePaymentLink } from "@/lib/payments/square"
 import { createZenHostedForm } from "@/lib/payments/zen"
 import { POLICIES } from "@/lib/policies"
 import { notifyTelegramNewOrder } from "@/lib/telegram"
@@ -38,7 +39,7 @@ export type PlaceOrderInput = {
   state?: string
   country: string
   accepted: boolean
-  paymentProvider?: "zen" | "ngenius" | "shopify" | "paypal" | "stripe" | "sepa"
+  paymentProvider?: "square" | "zen" | "ngenius" | "shopify" | "paypal" | "stripe" | "sepa"
 }
 
 export type PlaceOrderResult =
@@ -142,13 +143,21 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResu
     store.market === "eu" &&
     !isSepa &&
     (input.paymentProvider === "ngenius" || input.paymentProvider === undefined)
+  const isSquare =
+    store.market === "us" &&
+    !isPayPal &&
+    (input.paymentProvider === "square" || input.paymentProvider === undefined)
   const isZen =
     store.market === "us" &&
     !isPayPal &&
-    (input.paymentProvider === "zen" || input.paymentProvider === undefined)
+    input.paymentProvider === "zen"
 
   const ngeniusSession = isNgenius
     ? await createNgeniusHostedOrder(orderNumber)
+    : ({ ok: false as const, error: "Skipped" })
+
+  const squareSession = isSquare
+    ? await createSquarePaymentLink(orderNumber)
     : ({ ok: false as const, error: "Skipped" })
 
   const zenSession = isZen
@@ -156,7 +165,7 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResu
     : ({ ok: false as const, error: "Skipped" })
 
   const shopifySession =
-    isPayPal || isNgenius || isSepa || isZen
+    isPayPal || isNgenius || isSepa || isZen || isSquare
       ? ({ ok: false as const, error: "Skipped" })
       : await createShopifyCheckoutSession(orderNumber)
 
@@ -211,26 +220,34 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResu
         ? "SEPA Bank Transfer"
         : isPayPal
           ? "PayPal Checkout"
-          : zenSession.ok
-            ? "Card (Zen Payments)"
-            : ngeniusSession.ok
-              ? "Card (N-Genius)"
-              : shopifySession.ok
-                ? "Shopify Checkout"
-                : "Ожидает оплаты",
+          : squareSession.ok
+            ? "Square Checkout"
+            : zenSession.ok
+              ? "Card (Zen Payments)"
+              : ngeniusSession.ok
+                ? "Card (N-Genius)"
+                : shopifySession.ok
+                  ? "Shopify Checkout"
+                  : "Ожидает оплаты",
       paymentStatusLabel: isSepa
         ? "Ожидает банковского перевода (SEPA)"
         : isPayPal
           ? "Открыто окно оплаты (PayPal)"
-          : zenSession.ok
-            ? "Перенаправлен на оплату картой (Zen Payments)"
-            : ngeniusSession.ok
-              ? "Перенаправлен на оплату картой (N-Genius)"
-              : shopifySession.ok
-                ? "Перенаправлен на оплату (Shopify Checkout)"
-                : "Ожидает оплаты",
+          : squareSession.ok
+            ? "Перенаправлен на оплату (Square)"
+            : zenSession.ok
+              ? "Перенаправлен на оплату картой (Zen Payments)"
+              : ngeniusSession.ok
+                ? "Перенаправлен на оплату картой (N-Genius)"
+                : shopifySession.ok
+                  ? "Перенаправлен на оплату (Shopify Checkout)"
+                  : "Ожидает оплаты",
     }),
   ])
+
+  if (squareSession.ok) {
+    return { ok: true, orderNumber, forwardUrl: squareSession.forwardUrl }
+  }
 
   if (zenSession.ok) {
     return { ok: true, orderNumber, forwardUrl: zenSession.forwardUrl }
