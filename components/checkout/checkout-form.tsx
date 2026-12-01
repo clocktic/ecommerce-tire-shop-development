@@ -40,7 +40,9 @@ export function CheckoutForm() {
   const [paymentChoice, setPaymentChoice] = useState<PaymentChoice>(
     market === "eu"
       ? "ngenius"
-      : "square",
+      : PAYPAL_CHECKOUT_ENABLED
+        ? "paypal"
+        : "square",
   )
   const [failed, setFailed] = useState(false)
   const [placed, setPlaced] = useState(false)
