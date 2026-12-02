@@ -13,6 +13,10 @@ import { extrasFor } from "@/lib/i18n/extras"
 import { fmt } from "@/lib/i18n/fmt"
 import { MARKETS, formatPrice } from "@/lib/markets"
 import { computeMemberDiscountCents } from "@/lib/member-discount"
+import {
+  buildAuthorizeNetRedirectUrl,
+  isAuthorizeNetConfigured,
+} from "@/lib/payments/authorizenet"
 import { createNgeniusHostedOrder } from "@/lib/payments/ngenius"
 import { buildOrderNotes, SEPA_CHECKOUT_ENABLED, SEPA_NOTE_TAG } from "@/lib/payments/sepa"
 import { createShopifyCheckoutSession } from "@/lib/payments/shopify"
@@ -41,7 +45,7 @@ export type PlaceOrderInput = {
   state?: string
   country: string
   accepted: boolean
-  paymentProvider?: "square" | "zen" | "ngenius" | "shopify" | "paypal" | "stripe" | "sepa"
+  paymentProvider?: "authorizenet" | "square" | "zen" | "ngenius" | "shopify" | "paypal" | "stripe" | "sepa"
 }
 
 export type PlaceOrderResult =
@@ -146,25 +150,39 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResu
   const isPayPal =
     isMethodEnabledForMarket(paymentSettings, "paypal", store.market) &&
     input.paymentProvider === "paypal"
+  const isAuthorizeNet =
+    isMethodEnabledForMarket(paymentSettings, "authorizenet", store.market) &&
+    isAuthorizeNetConfigured() &&
+    !isSepa &&
+    !isPayPal &&
+    input.paymentProvider === "authorizenet"
   const isNgenius =
     isMethodEnabledForMarket(paymentSettings, "ngenius", store.market) &&
     !isSepa &&
+    !isAuthorizeNet &&
     (input.paymentProvider === "ngenius" || input.paymentProvider === undefined)
   const isSquare =
     isMethodEnabledForMarket(paymentSettings, "square", store.market) &&
     !isPayPal &&
+    !isAuthorizeNet &&
     input.paymentProvider === "square"
   const isZen =
     isMethodEnabledForMarket(paymentSettings, "zen", store.market) &&
     !isPayPal &&
+    !isAuthorizeNet &&
     input.paymentProvider === "zen"
   const isShopify =
     isMethodEnabledForMarket(paymentSettings, "shopify", store.market) &&
     !isPayPal &&
+    !isAuthorizeNet &&
     !isNgenius &&
     !isSepa &&
     !isZen &&
     !isSquare
+
+  const authorizeNetForwardUrl = isAuthorizeNet
+    ? buildAuthorizeNetRedirectUrl(orderNumber)
+    : null
 
   const ngeniusSession = isNgenius
     ? await createNgeniusHostedOrder(orderNumber)
@@ -233,30 +251,38 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResu
         ? "SEPA Bank Transfer"
         : isPayPal
           ? "PayPal Checkout"
-          : squareSession.ok
-            ? "Square Checkout"
-            : zenSession.ok
-              ? "Card (Zen Payments)"
-              : ngeniusSession.ok
-                ? "Card (N-Genius)"
-                : shopifySession.ok
-                  ? "Shopify Checkout"
-                  : "Ожидает оплаты",
+          : authorizeNetForwardUrl
+            ? "Card (Authorize.net)"
+            : squareSession.ok
+              ? "Square Checkout"
+              : zenSession.ok
+                ? "Card (Zen Payments)"
+                : ngeniusSession.ok
+                  ? "Card (N-Genius)"
+                  : shopifySession.ok
+                    ? "Shopify Checkout"
+                    : "Ожидает оплаты",
       paymentStatusLabel: isSepa
         ? "Ожидает банковского перевода (SEPA)"
         : isPayPal
           ? "Открыто окно оплаты (PayPal)"
-          : squareSession.ok
-            ? "Перенаправлен на оплату (Square)"
-            : zenSession.ok
-              ? "Перенаправлен на оплату картой (Zen Payments)"
-              : ngeniusSession.ok
-                ? "Перенаправлен на оплату картой (N-Genius)"
-                : shopifySession.ok
-                  ? "Перенаправлен на оплату (Shopify Checkout)"
-                  : "Ожидает оплаты",
+          : authorizeNetForwardUrl
+            ? "Перенаправлен на оплату картой (Authorize.net)"
+            : squareSession.ok
+              ? "Перенаправлен на оплату (Square)"
+              : zenSession.ok
+                ? "Перенаправлен на оплату картой (Zen Payments)"
+                : ngeniusSession.ok
+                  ? "Перенаправлен на оплату картой (N-Genius)"
+                  : shopifySession.ok
+                    ? "Перенаправлен на оплату (Shopify Checkout)"
+                    : "Ожидает оплаты",
     }),
   ])
+
+  if (authorizeNetForwardUrl) {
+    return { ok: true, orderNumber, forwardUrl: authorizeNetForwardUrl }
+  }
 
   if (squareSession.ok) {
     return { ok: true, orderNumber, forwardUrl: squareSession.forwardUrl }

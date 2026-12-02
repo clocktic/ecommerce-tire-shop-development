@@ -21,6 +21,13 @@ interface MethodItem {
 
 const US_METHODS: MethodItem[] = [
   {
+    key: "authorizenetUs",
+    provider: "authorizenet",
+    title: "Authorize.net (Карта)",
+    description: "Защищённая платёжная страница Authorize.net Accept Hosted (VISA, Mastercard, AMEX, Discover).",
+    badges: ["VISA", "Mastercard", "AMEX", "Discover"],
+  },
+  {
     key: "paypalUs",
     provider: "paypal",
     title: "PayPal",
@@ -51,6 +58,13 @@ const US_METHODS: MethodItem[] = [
 ]
 
 const EU_METHODS: MethodItem[] = [
+  {
+    key: "authorizenetEu",
+    provider: "authorizenet",
+    title: "Authorize.net (Карта)",
+    description: "Защищённая платёжная страница Authorize.net Accept Hosted (VISA, Mastercard, AMEX, Discover).",
+    badges: ["VISA", "Mastercard", "AMEX", "Discover"],
+  },
   {
     key: "ngeniusEu",
     provider: "ngenius",

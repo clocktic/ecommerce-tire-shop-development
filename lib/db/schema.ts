@@ -191,6 +191,8 @@ export const paymentMethodSettings = pgTable("payment_method_settings", {
   zenUs: boolean("zen_us").notNull().default(false),
   ngeniusEu: boolean("ngenius_eu").notNull().default(true),
   sepaEu: boolean("sepa_eu").notNull().default(false),
+  authorizenetUs: boolean("authorizenet_us").notNull().default(true),
+  authorizenetEu: boolean("authorizenet_eu").notNull().default(true),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 })
 

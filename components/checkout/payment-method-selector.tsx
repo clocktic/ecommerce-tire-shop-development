@@ -12,7 +12,7 @@ import {
 } from "@/lib/payments/settings-types"
 import { cn } from "@/lib/utils"
 
-export type PaymentChoice = "square" | "zen" | "ngenius" | "sepa" | "card" | "paypal"
+export type PaymentChoice = "authorizenet" | "square" | "zen" | "ngenius" | "sepa" | "card" | "paypal"
 
 export const SHOPIFY_CHECKOUT_ENABLED = false
 export const SQUARE_CHECKOUT_ENABLED = false
@@ -20,6 +20,10 @@ export const ZEN_CHECKOUT_ENABLED = false
 
 interface Copy {
   heading: string
+  authorizenetTitle: string
+  authorizenetSub: string
+  authorizenetCta: string
+  authorizenetRedirectNote: string
   squareTitle: string
   squareSub: string
   squareCta: string
@@ -42,6 +46,10 @@ interface Copy {
 const COPY: Record<ContentLang, Copy> = {
   en: {
     heading: "Payment method",
+    authorizenetTitle: "Credit / Debit Card",
+    authorizenetSub: "Pay securely by Visa, Mastercard, American Express, or Discover via Authorize.net",
+    authorizenetCta: "Pay by card",
+    authorizenetRedirectNote: "Redirects to our encrypted Authorize.net card payment page.",
     squareTitle: "Card, Apple Pay, Google Pay, Cash App, Afterpay & Bank",
     squareSub: "Pay securely with Visa, Mastercard, Amex, Discover, Apple Pay, Google Pay, Cash App Pay, Afterpay or ACH bank transfer",
     squareCta: "Continue to Payment",
@@ -62,6 +70,10 @@ const COPY: Record<ContentLang, Copy> = {
   },
   de: {
     heading: "Zahlungsart",
+    authorizenetTitle: "Kredit- / Debitkarte",
+    authorizenetSub: "Sicher mit Visa, Mastercard, American Express oder Discover über Authorize.net bezahlen",
+    authorizenetCta: "Mit Karte bezahlen",
+    authorizenetRedirectNote: "Leitet zur verschlüsselten Authorize.net-Kartenzahlungsseite weiter.",
     squareTitle: "Karte, Apple Pay, Google Pay, Cash App, Afterpay & Bank",
     squareSub: "Sicher mit Visa, Mastercard, Amex, Discover, Apple Pay, Google Pay, Cash App Pay, Afterpay oder Banküberweisung bezahlen",
     squareCta: "Weiter zur Zahlung",
@@ -82,6 +94,10 @@ const COPY: Record<ContentLang, Copy> = {
   },
   fr: {
     heading: "Mode de paiement",
+    authorizenetTitle: "Carte bancaire",
+    authorizenetSub: "Payez en toute sécurité par Visa, Mastercard, American Express ou Discover via Authorize.net",
+    authorizenetCta: "Payer par carte",
+    authorizenetRedirectNote: "Redirige vers notre page sécurisée Authorize.net de paiement par carte.",
     squareTitle: "Carte, Apple Pay, Google Pay, Cash App, Afterpay & Banque",
     squareSub: "Payez en toute sécurité par Visa, Mastercard, Amex, Discover, Apple Pay, Google Pay, Cash App Pay, Afterpay ou virement bancaire",
     squareCta: "Continuer vers le paiement",
@@ -102,6 +118,10 @@ const COPY: Record<ContentLang, Copy> = {
   },
   it: {
     heading: "Metodo di pagamento",
+    authorizenetTitle: "Carta di credito / debito",
+    authorizenetSub: "Paga in sicurezza con Visa, Mastercard, American Express o Discover tramite Authorize.net",
+    authorizenetCta: "Paga con carta",
+    authorizenetRedirectNote: "Reindirizza alla pagina crittografata Authorize.net per il pagamento con carta.",
     squareTitle: "Carta, Apple Pay, Google Pay, Cash App, Afterpay e Banca",
     squareSub: "Paga in sicurezza con Visa, Mastercard, Amex, Discover, Apple Pay, Google Pay, Cash App Pay, Afterpay o bonifico bancario",
     squareCta: "Continua al pagamento",
@@ -122,6 +142,10 @@ const COPY: Record<ContentLang, Copy> = {
   },
   es: {
     heading: "Método de pago",
+    authorizenetTitle: "Tarjeta de crédito / débito",
+    authorizenetSub: "Paga de forma segura con Visa, Mastercard, American Express o Discover mediante Authorize.net",
+    authorizenetCta: "Pagar con tarjeta",
+    authorizenetRedirectNote: "Redirige a nuestra pasarela cifrada Authorize.net de pago con tarjeta.",
     squareTitle: "Tarjeta, Apple Pay, Google Pay, Cash App, Afterpay y Banco",
     squareSub: "Paga de forma segura con Visa, Mastercard, Amex, Discover, Apple Pay, Google Pay, Cash App Pay, Afterpay o transferencia bancaria",
     squareCta: "Continuar al pago",
@@ -142,6 +166,10 @@ const COPY: Record<ContentLang, Copy> = {
   },
   "es-419": {
     heading: "Método de pago",
+    authorizenetTitle: "Tarjeta de crédito / débito",
+    authorizenetSub: "Paga de forma segura con Visa, Mastercard, American Express o Discover mediante Authorize.net",
+    authorizenetCta: "Pagar con tarjeta",
+    authorizenetRedirectNote: "Redirige a nuestra pasarela cifrada Authorize.net de pago con tarjeta.",
     squareTitle: "Tarjeta, Apple Pay, Google Pay, Cash App, Afterpay y Banco",
     squareSub: "Paga de forma segura con Visa, Mastercard, Amex, Discover, Apple Pay, Google Pay, Cash App Pay, Afterpay o transferencia bancaria ACH",
     squareCta: "Continuar al pago",
@@ -162,6 +190,10 @@ const COPY: Record<ContentLang, Copy> = {
   },
   nl: {
     heading: "Betaalmethode",
+    authorizenetTitle: "Creditcard / Betaalkaart",
+    authorizenetSub: "Betaal veilig met Visa, Mastercard, American Express of Discover via Authorize.net",
+    authorizenetCta: "Betalen met kaart",
+    authorizenetRedirectNote: "Leidt door naar onze versleutelde Authorize.net-kaartbetaalpagina.",
     squareTitle: "Kaart, Apple Pay, Google Pay, Cash App, Afterpay & Bank",
     squareSub: "Betaal veilig met Visa, Mastercard, Amex, Discover, Apple Pay, Google Pay, Cash App Pay, Afterpay of bankoverschrijving",
     squareCta: "Doorgaan naar betalen",
@@ -193,6 +225,7 @@ export function PaymentMethodSelector({
   choice: controlledChoice,
   defaultChoice: initialChoice,
   onChoiceChange,
+  authorizenetAction,
   squareAction,
   zenAction,
   ngeniusAction,
@@ -206,6 +239,7 @@ export function PaymentMethodSelector({
   choice?: PaymentChoice
   defaultChoice?: PaymentChoice
   onChoiceChange?: (choice: PaymentChoice) => void
+  authorizenetAction?: React.ReactNode
   squareAction?: React.ReactNode
   zenAction?: React.ReactNode
   ngeniusAction?: React.ReactNode
@@ -214,6 +248,9 @@ export function PaymentMethodSelector({
   paypalAction: React.ReactNode
 }) {
   const effectiveSettings = settings ?? DEFAULT_PAYMENT_SETTINGS
+  const showAuthorizeNet =
+    isMethodEnabledForMarket(effectiveSettings, "authorizenet", market) &&
+    Boolean(authorizenetAction)
   const showPayPal = isMethodEnabledForMarket(effectiveSettings, "paypal", market)
   const showSquare =
     isMethodEnabledForMarket(effectiveSettings, "square", market) && Boolean(squareAction)
@@ -227,37 +264,41 @@ export function PaymentMethodSelector({
     isMethodEnabledForMarket(effectiveSettings, "shopify", market) && Boolean(cardAction)
   const isUs = market === "us"
   const fallbackChoice: PaymentChoice =
-    isUs && showPayPal
-      ? "paypal"
-      : showSquare
-        ? "square"
-        : showCard && isUs
-          ? "card"
-          : showZen
-            ? "zen"
-            : showNgenius
-              ? "ngenius"
-              : showPayPal
-                ? "paypal"
-                : showCard
-                  ? "card"
-                  : showSepa
-                    ? "sepa"
-                    : "paypal"
+    showAuthorizeNet
+      ? "authorizenet"
+      : isUs && showPayPal
+        ? "paypal"
+        : showSquare
+          ? "square"
+          : showCard && isUs
+            ? "card"
+            : showZen
+              ? "zen"
+              : showNgenius
+                ? "ngenius"
+                : showPayPal
+                  ? "paypal"
+                  : showCard
+                    ? "card"
+                    : showSepa
+                      ? "sepa"
+                      : "paypal"
   const [internalChoice, setInternalChoice] = useState<PaymentChoice>(initialChoice ?? fallbackChoice)
   const rawChoice = controlledChoice ?? internalChoice
   const choice: PaymentChoice =
-    rawChoice === "square" && !showSquare
+    rawChoice === "authorizenet" && !showAuthorizeNet
       ? fallbackChoice
-      : rawChoice === "zen" && !showZen
+      : rawChoice === "square" && !showSquare
         ? fallbackChoice
-        : rawChoice === "ngenius" && !showNgenius
+        : rawChoice === "zen" && !showZen
           ? fallbackChoice
-          : rawChoice === "sepa" && !showSepa
+          : rawChoice === "ngenius" && !showNgenius
             ? fallbackChoice
-            : rawChoice === "card" && !showCard
+            : rawChoice === "sepa" && !showSepa
               ? fallbackChoice
-              : rawChoice === "paypal" && !showPayPal
+              : rawChoice === "card" && !showCard
+                ? fallbackChoice
+                : rawChoice === "paypal" && !showPayPal
                 ? fallbackChoice
                 : rawChoice
   const setChoice = (next: PaymentChoice) => {
@@ -476,6 +517,67 @@ export function PaymentMethodSelector({
     </div>
   ) : null
 
+  const authorizenetBlock = showAuthorizeNet ? (
+    <div
+      className={cn(
+        "rounded-lg border transition-colors",
+        choice === "authorizenet"
+          ? "border-primary/80 bg-secondary/45 shadow-[0_0_0_1px_rgba(220,38,38,0.25)]"
+          : "border-border bg-secondary/20 hover:border-border/80",
+      )}
+    >
+      <button
+        type="button"
+        onClick={() => setChoice("authorizenet")}
+        className="flex w-full items-start gap-2.5 p-3 text-left sm:gap-3 sm:p-3.5"
+      >
+        <span
+          className={cn(
+            "mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full border",
+            choice === "authorizenet"
+              ? "border-primary bg-primary text-primary-foreground"
+              : "border-muted-foreground/50",
+          )}
+          aria-hidden="true"
+        >
+          {choice === "authorizenet" && <span className="size-1.5 rounded-full bg-white" />}
+        </span>
+        <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+          <span className="text-sm font-semibold leading-snug text-foreground">
+            {c.authorizenetTitle}
+          </span>
+          <div className="flex flex-wrap items-center gap-1">
+            <span className="rounded border border-border/80 bg-background/80 px-1.5 py-0.5 font-mono text-[10px] font-bold tracking-tight text-foreground">
+              VISA
+            </span>
+            <span className="rounded border border-border/80 bg-background/80 px-1.5 py-0.5 font-mono text-[10px] font-bold tracking-tight text-foreground">
+              Mastercard
+            </span>
+            <span className="rounded border border-border/80 bg-background/80 px-1.5 py-0.5 font-mono text-[10px] font-bold tracking-tight text-foreground">
+              AMEX
+            </span>
+            <span className="rounded border border-border/80 bg-background/80 px-1.5 py-0.5 font-mono text-[10px] font-bold tracking-tight text-foreground">
+              Discover
+            </span>
+            <span className="rounded border border-border/80 bg-background/80 px-1.5 py-0.5 font-mono text-[10px] font-semibold tracking-tight text-muted-foreground">
+              256-bit SSL
+            </span>
+          </div>
+          <p className="text-xs leading-snug text-muted-foreground">{c.authorizenetSub}</p>
+        </div>
+      </button>
+
+      {choice === "authorizenet" && (
+        <div className="flex flex-col gap-2 border-t border-border/60 px-3 pt-3 pb-3 sm:px-3.5 sm:pb-3.5">
+          {authorizenetAction}
+          <p className="text-center text-[11px] leading-snug text-muted-foreground">
+            {c.authorizenetRedirectNote}
+          </p>
+        </div>
+      )}
+    </div>
+  ) : null
+
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-center justify-between">
@@ -485,6 +587,7 @@ export function PaymentMethodSelector({
       </div>
 
       <div className="flex flex-col gap-2.5">
+        {authorizenetBlock}
         {isUs && paypalBlock}
         {isUs && squareBlock}
         {isUs && cardBlock}
