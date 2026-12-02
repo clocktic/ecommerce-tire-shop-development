@@ -10,6 +10,8 @@ import { chatConversations, contactMessages, orders, products } from "@/lib/db/s
 import { isCategory, type Availability, type Offer, type Product } from "@/lib/catalog"
 import { markets } from "@/lib/markets"
 import { confirmOrderPayment } from "@/lib/payments/confirm"
+import { updatePaymentSettings } from "@/lib/payments/settings"
+import type { PaymentMethodSettings } from "@/lib/payments/settings-types"
 import { pushOrderToStamped } from "@/lib/stamped-server"
 import { ensureShipmentOnShip, insertShipmentEvent, sendShipmentEventEmail } from "@/lib/shipping/events"
 import { ORDER_STATUSES, isShipmentStatus, type OrderStatus } from "@/lib/shipping/tracking"
@@ -360,6 +362,16 @@ export async function saveProduct(_prev: ActionResult | null, form: FormData): P
 export async function setProductArchived(id: string, archived: boolean): Promise<ActionResult> {
   await requireAdmin()
   await db.update(products).set({ archived, updatedAt: new Date() }).where(eq(products.id, id))
+  revalidatePath("/", "layout")
+  return { ok: true }
+}
+
+// ---------- payment methods ----------
+
+export async function savePaymentSettings(next: PaymentMethodSettings): Promise<ActionResult> {
+  await requireAdmin()
+  await updatePaymentSettings(next)
+  revalidatePath("/admin/payments")
   revalidatePath("/", "layout")
   return { ok: true }
 }

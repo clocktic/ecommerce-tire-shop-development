@@ -15,9 +15,11 @@ import { MARKETS, formatPrice } from "@/lib/markets"
 import { computeMemberDiscountCents } from "@/lib/member-discount"
 import { createNgeniusHostedOrder } from "@/lib/payments/ngenius"
 import { buildOrderNotes, SEPA_CHECKOUT_ENABLED, SEPA_NOTE_TAG } from "@/lib/payments/sepa"
-import { createShopifyCheckoutSession, SHOPIFY_CHECKOUT_ENABLED } from "@/lib/payments/shopify"
-import { createSquarePaymentLink, SQUARE_CHECKOUT_ENABLED } from "@/lib/payments/square"
+import { createShopifyCheckoutSession } from "@/lib/payments/shopify"
+import { createSquarePaymentLink } from "@/lib/payments/square"
 import { createZenHostedForm } from "@/lib/payments/zen"
+import { getPaymentSettings } from "@/lib/payments/settings"
+import { isMethodEnabledForMarket } from "@/lib/payments/settings-types"
 import { POLICIES } from "@/lib/policies"
 import { notifyTelegramNewOrder } from "@/lib/telegram"
 
@@ -110,7 +112,10 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResu
   const totalCents = Math.max(0, subtotalCents - discountCents) + shippingCents
   const orderNumber = newOrderNumber(store.market)
 
-  const isSepa = SEPA_CHECKOUT_ENABLED && store.market === "eu" && input.paymentProvider === "sepa"
+  const paymentSettings = await getPaymentSettings()
+  const isSepa =
+    isMethodEnabledForMarket(paymentSettings, "sepa", store.market) &&
+    input.paymentProvider === "sepa"
 
   await db.insert(orders).values({
     id: orderId,
@@ -138,20 +143,28 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResu
   })
   await db.insert(orderItems).values(items)
 
-  const isPayPal = input.paymentProvider === "paypal"
+  const isPayPal =
+    isMethodEnabledForMarket(paymentSettings, "paypal", store.market) &&
+    input.paymentProvider === "paypal"
   const isNgenius =
-    store.market === "eu" &&
+    isMethodEnabledForMarket(paymentSettings, "ngenius", store.market) &&
     !isSepa &&
     (input.paymentProvider === "ngenius" || input.paymentProvider === undefined)
   const isSquare =
-    SQUARE_CHECKOUT_ENABLED &&
-    store.market === "us" &&
+    isMethodEnabledForMarket(paymentSettings, "square", store.market) &&
     !isPayPal &&
     input.paymentProvider === "square"
   const isZen =
-    store.market === "us" &&
+    isMethodEnabledForMarket(paymentSettings, "zen", store.market) &&
     !isPayPal &&
     input.paymentProvider === "zen"
+  const isShopify =
+    isMethodEnabledForMarket(paymentSettings, "shopify", store.market) &&
+    !isPayPal &&
+    !isNgenius &&
+    !isSepa &&
+    !isZen &&
+    !isSquare
 
   const ngeniusSession = isNgenius
     ? await createNgeniusHostedOrder(orderNumber)
@@ -165,10 +178,9 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResu
     ? await createZenHostedForm(orderNumber)
     : ({ ok: false as const, error: "Skipped" })
 
-  const shopifySession =
-    !SHOPIFY_CHECKOUT_ENABLED || isPayPal || isNgenius || isSepa || isZen || isSquare
-      ? ({ ok: false as const, error: "Skipped" })
-      : await createShopifyCheckoutSession(orderNumber)
+  const shopifySession = isShopify
+    ? await createShopifyCheckoutSession(orderNumber)
+    : ({ ok: false as const, error: "Skipped" })
 
   const meta = localeMeta(store)
   const x = extrasFor(meta.content)

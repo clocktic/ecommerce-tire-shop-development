@@ -11,6 +11,9 @@ import { getExtras } from "@/lib/i18n/extras"
 import { formatPrice, MARKETS, type Market } from "@/lib/markets"
 import { getOrderByNumber, maskEmail } from "@/lib/orders"
 import { getSepaReportedAt, hasSepaBankTransfer } from "@/lib/payments/sepa"
+import { getPaymentSettings } from "@/lib/payments/settings"
+
+export const dynamic = "force-dynamic"
 
 type Params = Promise<{ market: string; lang: string; number: string }>
 type SearchParams = Promise<{ session_id?: string; method?: string }>
@@ -21,7 +24,10 @@ export default async function OrderPage({ params, searchParams }: { params: Para
   const [{ market, lang, number }, { session_id, method }] = await Promise.all([params, searchParams])
   const store = parseStore(market, lang)
   if (!store) notFound()
-  const order = await getOrderByNumber(decodeURIComponent(number), session_id)
+  const [order, paymentSettings] = await Promise.all([
+    getOrderByNumber(decodeURIComponent(number), session_id),
+    getPaymentSettings(),
+  ])
   if (!order || order.market !== store.market) notFound()
   const t = getDictionary(store)
   const x = getExtras(store)
@@ -77,6 +83,7 @@ export default async function OrderPage({ params, searchParams }: { params: Para
               }
               totalFormatted={price(order.totalCents)}
               sepaReportedAt={getSepaReportedAt(order.notes)}
+              paymentSettings={paymentSettings}
             />
           )}
           <div className="flex flex-wrap gap-3">

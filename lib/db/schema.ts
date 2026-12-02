@@ -181,6 +181,21 @@ export const googleAdsConfig = pgTable("google_ads_config", {
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 })
 
+export const paymentMethodSettings = pgTable("payment_method_settings", {
+  id: text("id").primaryKey(),
+  paypalUs: boolean("paypal_us").notNull().default(true),
+  paypalEu: boolean("paypal_eu").notNull().default(true),
+  shopifyUs: boolean("shopify_us").notNull().default(false),
+  shopifyEu: boolean("shopify_eu").notNull().default(false),
+  squareUs: boolean("square_us").notNull().default(false),
+  zenUs: boolean("zen_us").notNull().default(false),
+  ngeniusEu: boolean("ngenius_eu").notNull().default(true),
+  sepaEu: boolean("sepa_eu").notNull().default(false),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+})
+
+export type PaymentMethodSettingsRow = typeof paymentMethodSettings.$inferSelect
+
 export type OrderRow = typeof orders.$inferSelect
 export type OrderItemRow = typeof orderItems.$inferSelect
 export type SavedVehicleRow = typeof savedVehicles.$inferSelect
