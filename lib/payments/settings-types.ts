@@ -7,6 +7,8 @@ export interface PaymentMethodSettings {
   zenUs: boolean
   ngeniusEu: boolean
   sepaEu: boolean
+  authorizenetUs: boolean
+  authorizenetEu: boolean
 }
 
 export type PaymentSettingKey = keyof PaymentMethodSettings
@@ -20,9 +22,18 @@ export const DEFAULT_PAYMENT_SETTINGS: PaymentMethodSettings = {
   zenUs: false,
   ngeniusEu: true,
   sepaEu: false,
+  authorizenetUs: true,
+  authorizenetEu: true,
 }
 
-export type PaymentProviderKey = "paypal" | "shopify" | "square" | "zen" | "ngenius" | "sepa"
+export type PaymentProviderKey =
+  | "paypal"
+  | "shopify"
+  | "square"
+  | "zen"
+  | "ngenius"
+  | "sepa"
+  | "authorizenet"
 
 export interface PaymentProviderEnvStatus {
   paypal: boolean
@@ -31,6 +42,7 @@ export interface PaymentProviderEnvStatus {
   zen: boolean
   ngenius: boolean
   sepa: boolean
+  authorizenet: boolean
 }
 
 export function isMethodEnabledForMarket(
@@ -48,6 +60,8 @@ export function isMethodEnabledForMarket(
         return settings.squareUs
       case "zen":
         return settings.zenUs
+      case "authorizenet":
+        return settings.authorizenetUs
       default:
         return false
     }
@@ -61,6 +75,8 @@ export function isMethodEnabledForMarket(
       return settings.ngeniusEu
     case "sepa":
       return settings.sepaEu
+    case "authorizenet":
+      return settings.authorizenetEu
     default:
       return false
   }

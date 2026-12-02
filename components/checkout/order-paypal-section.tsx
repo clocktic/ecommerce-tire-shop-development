@@ -37,6 +37,7 @@ export function OrderPayPalSection({
   paymentSettings?: PaymentMethodSettings
 }) {
   const router = useRouter()
+  const [loadingAuthorizeNet, setLoadingAuthorizeNet] = useState(false)
   const [loadingSquare, setLoadingSquare] = useState(false)
   const [loadingShopify, setLoadingShopify] = useState(false)
   const [loadingNgenius, setLoadingNgenius] = useState(false)
@@ -48,6 +49,28 @@ export function OrderPayPalSection({
       window.open(url, "_blank", "noopener,noreferrer")
     } else {
       window.location.assign(url)
+    }
+  }
+
+  const handleAuthorizeNetPay = async () => {
+    if (loadingAuthorizeNet) return
+    setLoadingAuthorizeNet(true)
+    try {
+      const res = await fetch("/api/payments/authorizenet/checkout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ orderNumber }),
+      })
+      const data = (await res.json()) as {
+        ok?: boolean
+        forwardUrl?: string
+      }
+      if (res.ok && data.ok && data.forwardUrl) {
+        redirectTo(data.forwardUrl)
+        return
+      }
+    } finally {
+      setLoadingAuthorizeNet(false)
     }
   }
 
@@ -146,6 +169,15 @@ export function OrderPayPalSection({
         market={market}
         settings={paymentSettings}
         defaultChoice={defaultChoice}
+        authorizenetAction={
+          <PayButton
+            type="button"
+            pending={loadingAuthorizeNet}
+            onClick={handleAuthorizeNetPay}
+          >
+            {getPaymentMethodCopy(lang).authorizenetCta}
+          </PayButton>
+        }
         squareAction={
           !isEu ? (
             <PayButton

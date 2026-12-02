@@ -47,27 +47,29 @@ export function CheckoutForm({
   const { data: session } = useSession()
   const [accepted, setAccepted] = useState(false)
   const initialChoice: PaymentChoice =
-    market === "eu"
-      ? isMethodEnabledForMarket(paymentSettings, "ngenius", "eu")
-        ? "ngenius"
-        : isMethodEnabledForMarket(paymentSettings, "paypal", "eu")
+    isMethodEnabledForMarket(paymentSettings, "authorizenet", market)
+      ? "authorizenet"
+      : market === "eu"
+        ? isMethodEnabledForMarket(paymentSettings, "ngenius", "eu")
+          ? "ngenius"
+          : isMethodEnabledForMarket(paymentSettings, "paypal", "eu")
+            ? "paypal"
+            : isMethodEnabledForMarket(paymentSettings, "shopify", "eu")
+              ? "card"
+              : isMethodEnabledForMarket(paymentSettings, "sepa", "eu")
+                ? "sepa"
+                : "ngenius"
+        : isMethodEnabledForMarket(paymentSettings, "paypal", "us")
           ? "paypal"
-          : isMethodEnabledForMarket(paymentSettings, "shopify", "eu")
-            ? "card"
-            : isMethodEnabledForMarket(paymentSettings, "sepa", "eu")
-              ? "sepa"
-              : "ngenius"
-      : isMethodEnabledForMarket(paymentSettings, "paypal", "us")
-        ? "paypal"
-        : isMethodEnabledForMarket(paymentSettings, "square", "us")
-          ? "square"
-          : isMethodEnabledForMarket(paymentSettings, "shopify", "us")
-            ? "card"
-            : isMethodEnabledForMarket(paymentSettings, "zen", "us")
-              ? "zen"
-              : PAYPAL_CHECKOUT_ENABLED
-                ? "paypal"
-                : "card"
+          : isMethodEnabledForMarket(paymentSettings, "square", "us")
+            ? "square"
+            : isMethodEnabledForMarket(paymentSettings, "shopify", "us")
+              ? "card"
+              : isMethodEnabledForMarket(paymentSettings, "zen", "us")
+                ? "zen"
+                : PAYPAL_CHECKOUT_ENABLED
+                  ? "paypal"
+                  : "card"
   const [paymentChoice, setPaymentChoice] = useState<PaymentChoice>(initialChoice)
   const [failed, setFailed] = useState(false)
   const [placed, setPlaced] = useState(false)
@@ -125,15 +127,17 @@ export function CheckoutForm({
             country: get("country"),
             accepted,
             paymentProvider:
-              market === "eu" && paymentChoice === "sepa"
-                ? "sepa"
-                : market === "eu" && paymentChoice === "ngenius"
-                  ? "ngenius"
-                  : market === "us" && paymentChoice === "square"
-                    ? "square"
-                    : market === "us" && paymentChoice === "zen"
-                      ? "zen"
-                      : "shopify",
+              paymentChoice === "authorizenet"
+                ? "authorizenet"
+                : market === "eu" && paymentChoice === "sepa"
+                  ? "sepa"
+                  : market === "eu" && paymentChoice === "ngenius"
+                    ? "ngenius"
+                    : market === "us" && paymentChoice === "square"
+                      ? "square"
+                      : market === "us" && paymentChoice === "zen"
+                        ? "zen"
+                        : "shopify",
           })
           if (!result.ok) {
             setFailed(true)
@@ -275,6 +279,13 @@ export function CheckoutForm({
           settings={paymentSettings}
           choice={paymentChoice}
           onChoiceChange={setPaymentChoice}
+          authorizenetAction={
+            <PayButton pending={pending}>
+              {pending
+                ? x.checkout.placing
+                : getPaymentMethodCopy(store.lang).authorizenetCta}
+            </PayButton>
+          }
           squareAction={
             !isEu ? (
               <PayButton pending={pending}>

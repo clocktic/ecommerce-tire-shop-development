@@ -3,6 +3,7 @@ import "server-only"
 import { eq } from "drizzle-orm"
 import { db } from "@/lib/db"
 import { paymentMethodSettings } from "@/lib/db/schema"
+import { isAuthorizeNetConfigured } from "@/lib/payments/authorizenet"
 import {
   DEFAULT_PAYMENT_SETTINGS,
   isMethodEnabledForMarket,
@@ -30,6 +31,8 @@ export async function getPaymentSettings(): Promise<PaymentMethodSettings> {
       zenUs: row.zenUs,
       ngeniusEu: row.ngeniusEu,
       sepaEu: row.sepaEu,
+      authorizenetUs: row.authorizenetUs,
+      authorizenetEu: row.authorizenetEu,
     }
   } catch {
     return { ...DEFAULT_PAYMENT_SETTINGS }
@@ -49,6 +52,8 @@ export async function updatePaymentSettings(
     zenUs: Boolean(next.zenUs),
     ngeniusEu: Boolean(next.ngeniusEu),
     sepaEu: Boolean(next.sepaEu),
+    authorizenetUs: Boolean(next.authorizenetUs),
+    authorizenetEu: Boolean(next.authorizenetEu),
     updatedAt: new Date(),
   }
 
@@ -66,6 +71,8 @@ export async function updatePaymentSettings(
         zenUs: payload.zenUs,
         ngeniusEu: payload.ngeniusEu,
         sepaEu: payload.sepaEu,
+        authorizenetUs: payload.authorizenetUs,
+        authorizenetEu: payload.authorizenetEu,
         updatedAt: payload.updatedAt,
       },
     })
@@ -79,6 +86,8 @@ export async function updatePaymentSettings(
     zenUs: payload.zenUs,
     ngeniusEu: payload.ngeniusEu,
     sepaEu: payload.sepaEu,
+    authorizenetUs: payload.authorizenetUs,
+    authorizenetEu: payload.authorizenetEu,
   }
 }
 
@@ -104,5 +113,6 @@ export function getPaymentProviderEnvStatus(): PaymentProviderEnvStatus {
       process.env.NGENIUS_API_KEY?.trim() && process.env.NGENIUS_OUTLET_REF?.trim(),
     ),
     sepa: true,
+    authorizenet: isAuthorizeNetConfigured(),
   }
 }
