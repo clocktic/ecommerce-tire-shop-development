@@ -1,7 +1,13 @@
 import { NextResponse } from "next/server"
-import { createShopifyCheckoutSession } from "@/lib/payments/shopify"
+import { createShopifyCheckoutSession, SHOPIFY_CHECKOUT_ENABLED } from "@/lib/payments/shopify"
 
 export async function POST(request: Request) {
+  if (!SHOPIFY_CHECKOUT_ENABLED) {
+    return NextResponse.json(
+      { ok: false, error: "Shopify checkout is currently disabled" },
+      { status: 410 },
+    )
+  }
   try {
     const contentType = request.headers.get("content-type") || ""
     let orderNumber = ""

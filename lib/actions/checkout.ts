@@ -15,7 +15,7 @@ import { MARKETS, formatPrice } from "@/lib/markets"
 import { computeMemberDiscountCents } from "@/lib/member-discount"
 import { createNgeniusHostedOrder } from "@/lib/payments/ngenius"
 import { buildOrderNotes, SEPA_CHECKOUT_ENABLED, SEPA_NOTE_TAG } from "@/lib/payments/sepa"
-import { createShopifyCheckoutSession } from "@/lib/payments/shopify"
+import { createShopifyCheckoutSession, SHOPIFY_CHECKOUT_ENABLED } from "@/lib/payments/shopify"
 import { createSquarePaymentLink, SQUARE_CHECKOUT_ENABLED } from "@/lib/payments/square"
 import { createZenHostedForm } from "@/lib/payments/zen"
 import { POLICIES } from "@/lib/policies"
@@ -166,7 +166,7 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResu
     : ({ ok: false as const, error: "Skipped" })
 
   const shopifySession =
-    isPayPal || isNgenius || isSepa || isZen || isSquare
+    !SHOPIFY_CHECKOUT_ENABLED || isPayPal || isNgenius || isSepa || isZen || isSquare
       ? ({ ok: false as const, error: "Skipped" })
       : await createShopifyCheckoutSession(orderNumber)
 

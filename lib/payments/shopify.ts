@@ -7,6 +7,8 @@ import { db } from "@/lib/db"
 import { orderItems, orders } from "@/lib/db/schema"
 import { confirmOrderPayment } from "@/lib/payments/confirm"
 
+export const SHOPIFY_CHECKOUT_ENABLED = false
+
 export const SHOPIFY_STORE_DOMAIN =
   process.env.SHOPIFY_STORE_DOMAIN?.trim() || "cfb47b-14.myshopify.com"
 

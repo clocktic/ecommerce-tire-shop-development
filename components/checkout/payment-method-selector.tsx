@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils"
 
 export type PaymentChoice = "square" | "zen" | "ngenius" | "sepa" | "card" | "paypal"
 
-export const SHOPIFY_CHECKOUT_ENABLED = true
+export const SHOPIFY_CHECKOUT_ENABLED = false
 export const SQUARE_CHECKOUT_ENABLED = false
 export const ZEN_CHECKOUT_ENABLED = false
 
