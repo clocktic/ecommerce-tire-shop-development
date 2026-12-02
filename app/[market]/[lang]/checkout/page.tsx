@@ -3,6 +3,9 @@ import { notFound } from "next/navigation"
 import { getDictionary, parseStore, storePath } from "@/lib/i18n"
 import { Breadcrumbs } from "@/components/layout/breadcrumbs"
 import { CheckoutForm } from "@/components/checkout/checkout-form"
+import { getPaymentSettings } from "@/lib/payments/settings"
+
+export const dynamic = "force-dynamic"
 
 type Params = Promise<{ market: string; lang: string }>
 
@@ -18,6 +21,7 @@ export default async function CheckoutPage({ params }: { params: Params }) {
   const store = parseStore(market, lang)
   if (!store) notFound()
   const t = getDictionary(store)
+  const paymentSettings = await getPaymentSettings()
   return (
     <div className="mx-auto max-w-7xl px-4 md:px-6">
       <Breadcrumbs
@@ -29,7 +33,7 @@ export default async function CheckoutPage({ params }: { params: Params }) {
         ]}
       />
       <h1 className="font-expanded text-4xl font-extrabold uppercase">{t.checkout.title}</h1>
-      <CheckoutForm />
+      <CheckoutForm paymentSettings={paymentSettings} />
     </div>
   )
 }

@@ -5,6 +5,11 @@ import type { ContentLang } from "@/lib/i18n/config"
 import type { Market } from "@/lib/markets"
 import { PAYPAL_CHECKOUT_ENABLED } from "@/lib/payments/paypal-config"
 import { getSepaCopy, SEPA_CHECKOUT_ENABLED } from "@/lib/payments/sepa"
+import {
+  DEFAULT_PAYMENT_SETTINGS,
+  isMethodEnabledForMarket,
+  type PaymentMethodSettings,
+} from "@/lib/payments/settings-types"
 import { cn } from "@/lib/utils"
 
 export type PaymentChoice = "square" | "zen" | "ngenius" | "sepa" | "card" | "paypal"
@@ -184,6 +189,7 @@ export function getPaymentMethodCopy(lang: string): Copy {
 export function PaymentMethodSelector({
   lang = "en",
   market = "us",
+  settings,
   choice: controlledChoice,
   defaultChoice: initialChoice,
   onChoiceChange,
@@ -196,6 +202,7 @@ export function PaymentMethodSelector({
 }: {
   lang?: string
   market?: Market
+  settings?: PaymentMethodSettings
   choice?: PaymentChoice
   defaultChoice?: PaymentChoice
   onChoiceChange?: (choice: PaymentChoice) => void
@@ -206,14 +213,21 @@ export function PaymentMethodSelector({
   cardAction: React.ReactNode
   paypalAction: React.ReactNode
 }) {
-  const showSquare = SQUARE_CHECKOUT_ENABLED && market === "us" && Boolean(squareAction)
-  const showZen = ZEN_CHECKOUT_ENABLED && market === "us" && Boolean(zenAction)
-  const showNgenius = market === "eu" && Boolean(ngeniusAction)
-  const showSepa = SEPA_CHECKOUT_ENABLED && market === "eu" && Boolean(sepaAction)
-  const showCard = SHOPIFY_CHECKOUT_ENABLED && Boolean(cardAction)
+  const effectiveSettings = settings ?? DEFAULT_PAYMENT_SETTINGS
+  const showPayPal = isMethodEnabledForMarket(effectiveSettings, "paypal", market)
+  const showSquare =
+    isMethodEnabledForMarket(effectiveSettings, "square", market) && Boolean(squareAction)
+  const showZen =
+    isMethodEnabledForMarket(effectiveSettings, "zen", market) && Boolean(zenAction)
+  const showNgenius =
+    isMethodEnabledForMarket(effectiveSettings, "ngenius", market) && Boolean(ngeniusAction)
+  const showSepa =
+    isMethodEnabledForMarket(effectiveSettings, "sepa", market) && Boolean(sepaAction)
+  const showCard =
+    isMethodEnabledForMarket(effectiveSettings, "shopify", market) && Boolean(cardAction)
   const isUs = market === "us"
   const fallbackChoice: PaymentChoice =
-    isUs && PAYPAL_CHECKOUT_ENABLED
+    isUs && showPayPal
       ? "paypal"
       : showSquare
         ? "square"
@@ -223,9 +237,13 @@ export function PaymentMethodSelector({
             ? "zen"
             : showNgenius
               ? "ngenius"
-              : showCard
-                ? "card"
-                : "paypal"
+              : showPayPal
+                ? "paypal"
+                : showCard
+                  ? "card"
+                  : showSepa
+                    ? "sepa"
+                    : "paypal"
   const [internalChoice, setInternalChoice] = useState<PaymentChoice>(initialChoice ?? fallbackChoice)
   const rawChoice = controlledChoice ?? internalChoice
   const choice: PaymentChoice =
@@ -239,7 +257,7 @@ export function PaymentMethodSelector({
             ? fallbackChoice
             : rawChoice === "card" && !showCard
               ? fallbackChoice
-              : rawChoice === "paypal" && !PAYPAL_CHECKOUT_ENABLED
+              : rawChoice === "paypal" && !showPayPal
                 ? fallbackChoice
                 : rawChoice
   const setChoice = (next: PaymentChoice) => {
@@ -277,7 +295,7 @@ export function PaymentMethodSelector({
         </span>
         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
           <span className="text-sm font-semibold leading-snug text-foreground">
-            {showZen || PAYPAL_CHECKOUT_ENABLED ? c.cardTitle : c.cardOnlyTitle}
+            {showZen || showPayPal ? c.cardTitle : c.cardOnlyTitle}
           </span>
           <div className="flex flex-wrap items-center gap-1">
             <span className="rounded border border-border/80 bg-background/80 px-1 py-0.5 font-mono text-[9.5px] font-bold tracking-tight text-foreground sm:px-1.5 sm:text-[10px]">
@@ -314,7 +332,7 @@ export function PaymentMethodSelector({
     </div>
   ) : null
 
-  const paypalBlock = PAYPAL_CHECKOUT_ENABLED ? (
+  const paypalBlock = showPayPal ? (
     <div
       key="paypal"
       className={cn(

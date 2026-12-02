@@ -16,6 +16,11 @@ import { PayPalOrderButtons } from "@/components/checkout/paypal-buttons"
 import { SepaBankDetails } from "@/components/checkout/sepa-bank-details"
 import { PAYPAL_CHECKOUT_ENABLED } from "@/lib/payments/paypal-config"
 import { getSepaCopy } from "@/lib/payments/sepa"
+import {
+  DEFAULT_PAYMENT_SETTINGS,
+  isMethodEnabledForMarket,
+  type PaymentMethodSettings,
+} from "@/lib/payments/settings-types"
 import { useCart } from "@/components/cart/cart-provider"
 import { SummaryRows } from "@/components/cart/cart-view"
 import { useI18n } from "@/components/i18n/i18n-provider"
@@ -29,7 +34,11 @@ import { COMPANY, companyAddressLine } from "@/lib/company"
 import { policyHref } from "@/lib/legal/pages"
 import { PaymentBadges } from "@/components/ui/payment-badges"
 
-export function CheckoutForm() {
+export function CheckoutForm({
+  paymentSettings = DEFAULT_PAYMENT_SETTINGS,
+}: {
+  paymentSettings?: PaymentMethodSettings
+}) {
   const { lines, subtotalCents, clear } = useCart()
   const { store, t: dict, x, intl } = useI18n()
   const t = dict.checkout
@@ -37,13 +46,29 @@ export function CheckoutForm() {
   const router = useRouter()
   const { data: session } = useSession()
   const [accepted, setAccepted] = useState(false)
-  const [paymentChoice, setPaymentChoice] = useState<PaymentChoice>(
+  const initialChoice: PaymentChoice =
     market === "eu"
-      ? "ngenius"
-      : PAYPAL_CHECKOUT_ENABLED
+      ? isMethodEnabledForMarket(paymentSettings, "ngenius", "eu")
+        ? "ngenius"
+        : isMethodEnabledForMarket(paymentSettings, "paypal", "eu")
+          ? "paypal"
+          : isMethodEnabledForMarket(paymentSettings, "shopify", "eu")
+            ? "card"
+            : isMethodEnabledForMarket(paymentSettings, "sepa", "eu")
+              ? "sepa"
+              : "ngenius"
+      : isMethodEnabledForMarket(paymentSettings, "paypal", "us")
         ? "paypal"
-        : "card",
-  )
+        : isMethodEnabledForMarket(paymentSettings, "square", "us")
+          ? "square"
+          : isMethodEnabledForMarket(paymentSettings, "shopify", "us")
+            ? "card"
+            : isMethodEnabledForMarket(paymentSettings, "zen", "us")
+              ? "zen"
+              : PAYPAL_CHECKOUT_ENABLED
+                ? "paypal"
+                : "card"
+  const [paymentChoice, setPaymentChoice] = useState<PaymentChoice>(initialChoice)
   const [failed, setFailed] = useState(false)
   const [placed, setPlaced] = useState(false)
   const [pending, startTransition] = useTransition()
@@ -247,6 +272,7 @@ export function CheckoutForm() {
         <PaymentMethodSelector
           lang={store.lang}
           market={market}
+          settings={paymentSettings}
           choice={paymentChoice}
           onChoiceChange={setPaymentChoice}
           squareAction={

@@ -11,6 +11,7 @@ import {
 } from "@/components/checkout/payment-method-selector"
 import { PayPalOrderButtons } from "@/components/checkout/paypal-buttons"
 import { SepaBankDetails } from "@/components/checkout/sepa-bank-details"
+import type { PaymentMethodSettings } from "@/lib/payments/settings-types"
 
 export function OrderPayPalSection({
   orderNumber,
@@ -22,6 +23,7 @@ export function OrderPayPalSection({
   defaultChoice,
   totalFormatted,
   sepaReportedAt = null,
+  paymentSettings,
 }: {
   orderNumber: string
   currency: string
@@ -32,6 +34,7 @@ export function OrderPayPalSection({
   defaultChoice?: PaymentChoice
   totalFormatted?: string
   sepaReportedAt?: string | null
+  paymentSettings?: PaymentMethodSettings
 }) {
   const router = useRouter()
   const [loadingSquare, setLoadingSquare] = useState(false)
@@ -141,6 +144,7 @@ export function OrderPayPalSection({
       <PaymentMethodSelector
         lang={lang}
         market={market}
+        settings={paymentSettings}
         defaultChoice={defaultChoice}
         squareAction={
           !isEu ? (

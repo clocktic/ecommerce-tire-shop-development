@@ -1,7 +1,14 @@
 import { NextResponse } from "next/server"
 import { createZenHostedForm } from "@/lib/payments/zen"
+import { isPaymentMethodEnabled } from "@/lib/payments/settings"
 
 export async function POST(request: Request) {
+  if (!(await isPaymentMethodEnabled("zen", "us"))) {
+    return NextResponse.json(
+      { ok: false, error: "ZEN Payments checkout is currently disabled" },
+      { status: 410 },
+    )
+  }
   try {
     const body = (await request.json()) as { orderNumber?: unknown }
     const orderNumber = typeof body.orderNumber === "string" ? body.orderNumber.trim() : ""

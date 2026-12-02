@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server"
 import { createPayPalOrderForStoreOrder } from "@/lib/payments/paypal"
+import { isPaymentMethodEnabled } from "@/lib/payments/settings"
 
 export async function POST(request: Request) {
   try {
@@ -9,6 +10,14 @@ export async function POST(request: Request) {
       return NextResponse.json(
         { ok: false, error: "Missing orderNumber" },
         { status: 400 },
+      )
+    }
+
+    const market = orderNumber.startsWith("TS-EU-") ? "eu" : "us"
+    if (!(await isPaymentMethodEnabled("paypal", market))) {
+      return NextResponse.json(
+        { ok: false, error: "PayPal checkout is currently disabled" },
+        { status: 410 },
       )
     }
 

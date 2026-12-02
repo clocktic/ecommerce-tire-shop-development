@@ -1,13 +1,8 @@
 import { NextResponse } from "next/server"
-import { createShopifyCheckoutSession, SHOPIFY_CHECKOUT_ENABLED } from "@/lib/payments/shopify"
+import { createShopifyCheckoutSession } from "@/lib/payments/shopify"
+import { isPaymentMethodEnabled } from "@/lib/payments/settings"
 
 export async function POST(request: Request) {
-  if (!SHOPIFY_CHECKOUT_ENABLED) {
-    return NextResponse.json(
-      { ok: false, error: "Shopify checkout is currently disabled" },
-      { status: 410 },
-    )
-  }
   try {
     const contentType = request.headers.get("content-type") || ""
     let orderNumber = ""
@@ -24,6 +19,14 @@ export async function POST(request: Request) {
       return NextResponse.json(
         { ok: false, error: "Missing orderNumber" },
         { status: 400 },
+      )
+    }
+
+    const market = orderNumber.startsWith("TS-EU-") ? "eu" : "us"
+    if (!(await isPaymentMethodEnabled("shopify", market))) {
+      return NextResponse.json(
+        { ok: false, error: "Shopify checkout is currently disabled" },
+        { status: 410 },
       )
     }
 
