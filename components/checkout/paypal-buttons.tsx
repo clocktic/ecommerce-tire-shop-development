@@ -203,6 +203,7 @@ function loadPayPalSdk(currency: string): Promise<void> {
     script.async = true
     script.onload = () => resolve()
     script.onerror = () => {
+      script.remove()
       sdkPromises.delete(cur)
       reject(new Error("Failed to load PayPal SDK"))
     }
@@ -236,6 +237,7 @@ export function PayPalOrderButtons({
   const googlePayContainerRef = useRef<HTMLDivElement | null>(null)
   const [sdkReady, setSdkReady] = useState(false)
   const [timedOut, setTimedOut] = useState(false)
+  const [sdkAttempt, setSdkAttempt] = useState(0)
   const [renderKey, setRenderKey] = useState(0)
   const [error, setError] = useState<string | null>(null)
   const [applePayConfig, setApplePayConfig] = useState<PayPalApplePayConfig | null>(null)
@@ -262,6 +264,7 @@ export function PayPalOrderButtons({
     let cancelled = false
     setSdkReady(false)
     setTimedOut(false)
+    setError(null)
     const timer = window.setTimeout(() => {
       if (!cancelled) setTimedOut(true)
     }, 8000)
@@ -275,14 +278,14 @@ export function PayPalOrderButtons({
       .catch(() => {
         if (!cancelled) {
           window.clearTimeout(timer)
-          setError("Could not load PayPal Checkout.")
+          setError("Could not load PayPal Checkout (blocked by browser, ad-blocker, or network).")
         }
       })
     return () => {
       cancelled = true
       window.clearTimeout(timer)
     }
-  }, [currency])
+  }, [currency, sdkAttempt])
 
   useEffect(() => {
     const container = containerRef.current
@@ -813,15 +816,24 @@ export function PayPalOrderButtons({
           <p className="text-primary">
             {error || "PayPal checkout is taking longer than expected or is blocked by your browser."}
           </p>
-          {onFallbackToCard && (
+          <div className="flex flex-wrap gap-2">
+            {onFallbackToCard && (
+              <button
+                type="button"
+                onClick={onFallbackToCard}
+                className="inline-flex h-10 flex-1 items-center justify-center rounded-md bg-primary px-4 font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
+              >
+                Pay with Credit / Debit Card
+              </button>
+            )}
             <button
               type="button"
-              onClick={onFallbackToCard}
-              className="inline-flex h-10 w-full items-center justify-center rounded-md bg-primary px-4 font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
+              onClick={() => setSdkAttempt((n) => n + 1)}
+              className="inline-flex h-10 items-center justify-center rounded-md border border-border bg-background px-3 font-medium text-foreground transition-colors hover:bg-secondary"
             >
-              Pay with Credit / Debit Card or Express Wallet
+              Retry
             </button>
-          )}
+          </div>
         </div>
       )}
     </div>
