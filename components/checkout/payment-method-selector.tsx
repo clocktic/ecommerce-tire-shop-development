@@ -4,7 +4,7 @@ import { useState } from "react"
 import type { ContentLang } from "@/lib/i18n/config"
 import type { Market } from "@/lib/markets"
 import { PAYPAL_CHECKOUT_ENABLED } from "@/lib/payments/paypal-config"
-import { getSepaCopy } from "@/lib/payments/sepa"
+import { getSepaCopy, SEPA_CHECKOUT_ENABLED } from "@/lib/payments/sepa"
 import { cn } from "@/lib/utils"
 
 export type PaymentChoice = "square" | "zen" | "ngenius" | "sepa" | "card" | "paypal"
@@ -209,7 +209,7 @@ export function PaymentMethodSelector({
   const showSquare = SQUARE_CHECKOUT_ENABLED && market === "us" && Boolean(squareAction)
   const showZen = ZEN_CHECKOUT_ENABLED && market === "us" && Boolean(zenAction)
   const showNgenius = market === "eu" && Boolean(ngeniusAction)
-  const showSepa = market === "eu" && Boolean(sepaAction)
+  const showSepa = SEPA_CHECKOUT_ENABLED && market === "eu" && Boolean(sepaAction)
   const showCard = SHOPIFY_CHECKOUT_ENABLED && Boolean(cardAction)
   const isUs = market === "us"
   const fallbackChoice: PaymentChoice =

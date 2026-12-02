@@ -1,5 +1,7 @@
 import type { ContentLang } from "@/lib/i18n/config"
 
+export const SEPA_CHECKOUT_ENABLED = false
+
 export const SEPA_BANK_DETAILS = {
   iban: "NL39CLRB0035798454",
   ibanFormatted: "NL39 CLRB 0035 7984 54",
