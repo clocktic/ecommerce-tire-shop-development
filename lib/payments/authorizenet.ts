@@ -18,6 +18,7 @@ function isSandbox(): boolean {
 
 export function getAuthorizeNetConfig() {
   const apiLoginId = (process.env.AUTHORIZENET_API_LOGIN_ID || "").trim()
+  const clientKey = (process.env.NEXT_PUBLIC_AUTHORIZENET_CLIENT_KEY || "").trim()
   const transactionKey = (
     process.env.AUTHORIZENET_TRANSACTION_KEY ||
     process.env.key ||
@@ -31,6 +32,7 @@ export function getAuthorizeNetConfig() {
   const sandbox = isSandbox()
   return {
     apiLoginId,
+    clientKey,
     transactionKey,
     signatureKey,
     sandbox,
@@ -419,4 +421,152 @@ export async function markAuthorizeNetOrderRefunded(orderNumber: string) {
     .update(orders)
     .set({ status: "refunded", updatedAt: new Date() })
     .where(eq(orders.id, existing.id))
+}
+
+export async function chargeAuthorizeNetOpaqueData(input: {
+  orderNumber: string
+  dataDescriptor: string
+  dataValue: string
+  customerIp?: string | null
+}): Promise<
+  | { ok: true; orderNumber: string; transId: string; held?: boolean }
+  | { ok: false; error: string }
+> {
+  const cfg = getAuthorizeNetConfig()
+  if (!cfg.apiLoginId || !cfg.transactionKey) {
+    return { ok: false, error: "Card payments are currently unavailable." }
+  }
+
+  const normalized = input.orderNumber.trim()
+  const dataDescriptor = input.dataDescriptor.trim()
+  const dataValue = input.dataValue.trim()
+
+  if (!normalized || !dataDescriptor || !dataValue) {
+    return { ok: false, error: "Invalid payment token. Please try again." }
+  }
+
+  const [order] = await db
+    .select()
+    .from(orders)
+    .where(ilike(orders.orderNumber, normalized))
+    .limit(1)
+
+  if (!order) {
+    return { ok: false, error: "Order not found." }
+  }
+
+  if (order.status === "paid") {
+    return { ok: true, orderNumber: order.orderNumber, transId: "already_paid" }
+  }
+
+  if (order.status === "cancelled") {
+    return { ok: false, error: "This order has been cancelled." }
+  }
+
+  if (order.totalCents <= 0) {
+    return { ok: false, error: "Invalid order total." }
+  }
+
+  const amount = (order.totalCents / 100).toFixed(2)
+  const { firstName, lastName } = splitName(order.shippingName)
+  const market = order.market === "eu" ? "eu" : "us"
+
+  const addressBlock = {
+    firstName,
+    lastName,
+    address: (order.shippingAddress1 || "").slice(0, 60),
+    city: (order.shippingCity || "").slice(0, 40),
+    ...(order.shippingRegion ? { state: order.shippingRegion.slice(0, 40) } : {}),
+    zip: (order.shippingPostalCode || "").slice(0, 20),
+    country: (order.shippingCountry || (market === "us" ? "US" : "DE")).slice(0, 60),
+  }
+
+  const ipv4 =
+    input.customerIp && /^\d{1,3}(\.\d{1,3}){3}$/.test(input.customerIp.trim())
+      ? input.customerIp.trim()
+      : undefined
+
+  // Authorize.net JSON API enforces strict XSD element order inside transactionRequest.
+  const payload = {
+    createTransactionRequest: {
+      merchantAuthentication: {
+        name: cfg.apiLoginId,
+        transactionKey: cfg.transactionKey,
+      },
+      refId: order.orderNumber.slice(0, 20),
+      transactionRequest: {
+        transactionType: "authCaptureTransaction",
+        amount,
+        payment: {
+          opaqueData: {
+            dataDescriptor,
+            dataValue,
+          },
+        },
+        order: {
+          invoiceNumber: order.orderNumber.slice(0, 20),
+          description: `TiresShop Order ${order.orderNumber}`.slice(0, 255),
+        },
+        customer: {
+          email: order.email.slice(0, 255),
+        },
+        billTo: {
+          ...addressBlock,
+          ...(order.phone ? { phoneNumber: order.phone.slice(0, 25) } : {}),
+        },
+        shipTo: addressBlock,
+        ...(ipv4 ? { customerIP: ipv4 } : {}),
+      },
+    },
+  }
+
+  const res = await callAuthorizeNetApi<{
+    transactionResponse?: {
+      responseCode?: string
+      transId?: string
+      authCode?: string
+      messages?: Array<{ code?: string; description?: string }>
+      errors?: Array<{ errorCode?: string; errorText?: string }>
+    }
+  }>(payload)
+
+  if (!res.ok) {
+    console.error("[authorizenet] createTransactionRequest failed:", res.error)
+    return {
+      ok: false,
+      error: "Payment could not be processed. Please check your card details and try again.",
+    }
+  }
+
+  const tr = res.data.transactionResponse
+  const responseCode = String(tr?.responseCode || "")
+  const transId = String(tr?.transId || "").trim()
+
+  if (responseCode === "1") {
+    await confirmOrderPayment({
+      orderId: order.id,
+      paymentMethod: "Card (Authorize.net)",
+      transactionId: transId || undefined,
+    })
+    return { ok: true, orderNumber: order.orderNumber, transId }
+  }
+
+  if (responseCode === "4") {
+    // Held for review by Authorize.net fraud filter
+    return { ok: true, orderNumber: order.orderNumber, transId, held: true }
+  }
+
+  const errorText =
+    tr?.errors?.[0]?.errorText ||
+    tr?.messages?.[0]?.description ||
+    "Your card was declined. Please check your card details or try another card."
+
+  console.warn("[authorizenet] Card charge declined:", {
+    orderNumber: order.orderNumber,
+    responseCode,
+    errorCode: tr?.errors?.[0]?.errorCode,
+    errorText,
+  })
+
+  return { ok: false, error: errorText }
 }

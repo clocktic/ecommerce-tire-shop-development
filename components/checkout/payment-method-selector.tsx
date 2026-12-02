@@ -567,14 +567,11 @@ export function PaymentMethodSelector({
         </div>
       </button>
 
-      {choice === "authorizenet" && (
-        <div className="flex flex-col gap-2 border-t border-border/60 px-3 pt-3 pb-3 sm:px-3.5 sm:pb-3.5">
-          {authorizenetAction}
-          <p className="text-center text-[11px] leading-snug text-muted-foreground">
-            {c.authorizenetRedirectNote}
-          </p>
-        </div>
-      )}
+          {choice === "authorizenet" && (
+            <div className="flex flex-col gap-2 border-t border-border/60 px-3 pt-3 pb-3.5 sm:px-4 sm:pb-4">
+              {authorizenetAction}
+            </div>
+          )}
     </div>
   ) : null
 

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation"
 import { useRef, useState, useTransition } from "react"
 import { buttonVariants } from "@/components/ui/button"
 import { Icon3D, type Icon3DName } from "@/components/ui/icon-3d"
+import { AuthorizeNetCardForm } from "@/components/checkout/authorizenet-card-form"
 import { PayButton } from "@/components/checkout/pay-button"
 import {
   getPaymentMethodCopy,
@@ -76,7 +77,13 @@ export function CheckoutForm({
   const [pending, startTransition] = useTransition()
   const formRef = useRef<HTMLFormElement | null>(null)
   const createdPayPalOrderRef = useRef<string | null>(null)
+  const createdAuthorizeNetOrderRef = useRef<string | null>(null)
   const isEu = market === "eu"
+  const finalTotalCents = Math.max(
+    0,
+    subtotalCents - computeMemberDiscountCents(subtotalCents, Boolean(session?.user)),
+  )
+  const finalTotalFormatted = formatPrice(finalTotalCents, market, intl)
   const regionNames = new Intl.DisplayNames([intl], { type: "region" })
   const countries = MARKETS[market].shipsTo
     .map((c) => ({ code: c.code, name: regionNames.of(c.code) ?? c.name }))
@@ -104,9 +111,10 @@ export function CheckoutForm({
   return (
     <form
       ref={formRef}
-      className="grid gap-10 py-8 lg:grid-cols-12"
+      className="grid gap-6 py-6 sm:gap-8 sm:py-8 lg:grid-cols-12 lg:gap-10"
       onSubmit={(e) => {
         e.preventDefault()
+        if (paymentChoice === "authorizenet") return
         if (!accepted || pending) return
         const form = new FormData(e.currentTarget)
         const get = (name: string) => String(form.get(name) ?? "")
@@ -127,17 +135,15 @@ export function CheckoutForm({
             country: get("country"),
             accepted,
             paymentProvider:
-              paymentChoice === "authorizenet"
-                ? "authorizenet"
-                : market === "eu" && paymentChoice === "sepa"
-                  ? "sepa"
-                  : market === "eu" && paymentChoice === "ngenius"
-                    ? "ngenius"
-                    : market === "us" && paymentChoice === "square"
-                      ? "square"
-                      : market === "us" && paymentChoice === "zen"
-                        ? "zen"
-                        : "shopify",
+              market === "eu" && paymentChoice === "sepa"
+                ? "sepa"
+                : market === "eu" && paymentChoice === "ngenius"
+                  ? "ngenius"
+                  : market === "us" && paymentChoice === "square"
+                    ? "square"
+                    : market === "us" && paymentChoice === "zen"
+                      ? "zen"
+                      : "shopify",
           })
           if (!result.ok) {
             setFailed(true)
@@ -206,7 +212,7 @@ export function CheckoutForm({
               autoComplete="country"
               required
               defaultValue={isEu ? "" : "US"}
-              className="h-12 border border-border bg-background px-3 text-sm transition-colors hover:border-foreground/40"
+              className="h-12 w-full rounded-md border border-border bg-background px-3 text-base transition-colors hover:border-foreground/40 sm:h-11 sm:text-sm"
             >
               {isEu && <option value="">{t.selectCountry}</option>}
               {countries.map((c) => (
@@ -230,7 +236,7 @@ export function CheckoutForm({
         </fieldset>
       </div>
 
-      <aside className="flex flex-col gap-5 border border-border bg-card p-5 shadow-lifted lg:col-span-5 lg:self-start sm:p-6">
+      <aside className="flex flex-col gap-5 rounded-xl border border-border bg-card p-4 shadow-lifted sm:p-6 lg:sticky lg:top-6 lg:col-span-5 lg:self-start">
         <h2 className="flex items-center gap-3 label-caps">
           <Icon3D name="order" size="md" />
           {t.yourOrder}
@@ -280,11 +286,55 @@ export function CheckoutForm({
           choice={paymentChoice}
           onChoiceChange={setPaymentChoice}
           authorizenetAction={
-            <PayButton pending={pending}>
-              {pending
-                ? x.checkout.placing
-                : getPaymentMethodCopy(store.lang).authorizenetCta}
-            </PayButton>
+            <AuthorizeNetCardForm
+              lang={store.lang}
+              amountFormatted={finalTotalFormatted}
+              disabled={pending}
+              requireAccepted={accepted}
+              validateBeforePay={() => Boolean(formRef.current?.reportValidity())}
+              getBillingZip={() => {
+                const formEl = formRef.current
+                if (!formEl) return undefined
+                return String(new FormData(formEl).get("postal") ?? "").trim() || undefined
+              }}
+              getOrderNumber={async () => {
+                if (createdAuthorizeNetOrderRef.current) {
+                  return createdAuthorizeNetOrderRef.current
+                }
+                const formEl = formRef.current
+                if (!formEl || !formEl.reportValidity()) return null
+                const form = new FormData(formEl)
+                const get = (name: string) => String(form.get(name) ?? "")
+                setFailed(false)
+                const result = await placeOrder({
+                  market: store.market,
+                  lang: store.lang,
+                  lines: lines.map((l) => ({ slug: l.slug, quantity: l.quantity })),
+                  email: get("email"),
+                  phone: get("phone"),
+                  firstName: get("given-name"),
+                  lastName: get("family-name"),
+                  address: get("address"),
+                  postal: get("postal"),
+                  city: get("city"),
+                  state: get("state"),
+                  country: get("country"),
+                  accepted: true,
+                  paymentProvider: "authorizenet",
+                })
+                if (!result.ok) {
+                  setFailed(true)
+                  return null
+                }
+                createdAuthorizeNetOrderRef.current = result.orderNumber
+                return result.orderNumber
+              }}
+              onSuccess={(orderNumber) => {
+                setPlaced(true)
+                clear()
+                router.push(storePath(store, `/order/${orderNumber}`))
+              }}
+            />
           }
           squareAction={
             !isEu ? (
@@ -439,7 +489,7 @@ function Field({ label, name, ...props }: { label: string; name: string } & Reac
       <input
         id={id}
         name={name}
-        className="h-12 border border-border bg-background px-3 text-sm transition-colors hover:border-foreground/40 focus-visible:outline-2 focus-visible:outline-ring"
+        className="h-12 w-full rounded-md border border-border bg-background px-3 text-base transition-colors hover:border-foreground/40 focus-visible:outline-2 focus-visible:outline-ring sm:h-11 sm:text-sm"
         {...props}
       />
     </div>
