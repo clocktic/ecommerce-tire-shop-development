@@ -342,7 +342,19 @@ export function CheckoutForm({
               )}
               disabled={pending}
               validateBeforeApplePay={() => Boolean(formRef.current?.reportValidity())}
-              onFallbackToCard={() => setPaymentChoice(isEu ? "ngenius" : "card")}
+              onFallbackToCard={
+                isMethodEnabledForMarket(paymentSettings, "authorizenet", market)
+                  ? () => setPaymentChoice("authorizenet")
+                  : isEu && isMethodEnabledForMarket(paymentSettings, "ngenius", "eu")
+                    ? () => setPaymentChoice("ngenius")
+                    : !isEu && isMethodEnabledForMarket(paymentSettings, "square", "us")
+                      ? () => setPaymentChoice("square")
+                      : !isEu && isMethodEnabledForMarket(paymentSettings, "zen", "us")
+                        ? () => setPaymentChoice("zen")
+                        : isMethodEnabledForMarket(paymentSettings, "shopify", market)
+                          ? () => setPaymentChoice("card")
+                          : undefined
+              }
               getOrderNumber={async () => {
                 if (createdPayPalOrderRef.current) {
                   return createdPayPalOrderRef.current
