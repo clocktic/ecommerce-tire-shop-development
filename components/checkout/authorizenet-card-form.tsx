@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useRef, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import useSWR from "swr"
 import { AlertCircle, CreditCard, Loader2, Lock, ShieldCheck } from "lucide-react"
 import type { ContentLang } from "@/lib/i18n/config"
@@ -53,9 +53,44 @@ const fetcher = (url: string) => fetch(url).then((r) => r.json() as Promise<Publ
 
 const acceptLoaderMap = new Map<string, Promise<void>>()
 
+function isAcceptCoreReady(): boolean {
+  if (typeof window === "undefined") return false
+  const dispatch = window.Accept?.dispatchData
+  if (typeof dispatch !== "function") return false
+  // Accept.js initially exposes a stub dispatchData that returns E_WC_03
+  // until the asynchronously injected AcceptCore.js finishes loading and replaces it.
+  try {
+    const src = Function.prototype.toString.call(dispatch)
+    if (src.includes("E_WC_03") || src.includes("Accept.js is not loaded correctly")) {
+      return false
+    }
+  } catch {
+    // If Function.toString is blocked, fall back to presence check.
+  }
+  return true
+}
+
+function waitForAcceptCore(timeoutMs = 12000): Promise<void> {
+  if (isAcceptCoreReady()) return Promise.resolve()
+  return new Promise<void>((resolve, reject) => {
+    const started = Date.now()
+    const timer = window.setInterval(() => {
+      if (isAcceptCoreReady()) {
+        window.clearInterval(timer)
+        resolve()
+        return
+      }
+      if (Date.now() - started >= timeoutMs) {
+        window.clearInterval(timer)
+        reject(new Error("Payment security module took too long to load. Please refresh and try again."))
+      }
+    }, 60)
+  })
+}
+
 function loadAcceptJs(sandbox: boolean): Promise<void> {
   if (typeof window === "undefined") return Promise.reject(new Error("Client only"))
-  if (window.Accept) return Promise.resolve()
+  if (isAcceptCoreReady()) return Promise.resolve()
 
   const src = sandbox
     ? "https://jstest.authorize.net/v1/Accept.js"
@@ -65,16 +100,31 @@ function loadAcceptJs(sandbox: boolean): Promise<void> {
   if (existing) return existing
 
   const promise = new Promise<void>((resolve, reject) => {
+    const finish = () => {
+      waitForAcceptCore()
+        .then(resolve)
+        .catch((err) => {
+          acceptLoaderMap.delete(src)
+          reject(err)
+        })
+    }
+
     const existingScript = document.querySelector<HTMLScriptElement>(`script[src="${src}"]`)
     if (existingScript) {
       if (window.Accept) {
-        resolve()
+        finish()
         return
       }
-      existingScript.addEventListener("load", () => resolve(), { once: true })
-      existingScript.addEventListener("error", () => reject(new Error("Failed to load payment security module")), {
-        once: true,
-      })
+      existingScript.addEventListener("load", finish, { once: true })
+      existingScript.addEventListener(
+        "error",
+        () => {
+          acceptLoaderMap.delete(src)
+          existingScript.remove()
+          reject(new Error("Failed to load payment security module"))
+        },
+        { once: true },
+      )
       return
     }
 
@@ -82,12 +132,10 @@ function loadAcceptJs(sandbox: boolean): Promise<void> {
     script.src = src
     script.async = true
     script.charset = "utf-8"
-    script.onload = () => {
-      if (window.Accept) resolve()
-      else reject(new Error("Payment security module did not initialize"))
-    }
+    script.onload = finish
     script.onerror = () => {
       acceptLoaderMap.delete(src)
+      script.remove()
       reject(new Error("Failed to load payment security module"))
     }
     document.head.appendChild(script)
@@ -328,6 +376,15 @@ export function AuthorizeNetCardForm({
     dedupingInterval: 60_000,
   })
 
+  // Preload Accept.js + AcceptCore.js as soon as the card form mounts so
+  // mobile / iOS Safari never hits E_WC_03 ("Accept.js is not loaded correctly") on tap.
+  useEffect(() => {
+    if (!config?.configured) return
+    void loadAcceptJs(Boolean(config.sandbox)).catch(() => {
+      // Errors will be surfaced cleanly on explicit submit with a fresh retry.
+    })
+  }, [config?.configured, config?.sandbox])
+
   const [cardNumber, setCardNumber] = useState("")
   const [expiry, setExpiry] = useState("")
   const [cvv, setCvv] = useState("")
@@ -425,33 +482,49 @@ export function AuthorizeNetCardForm({
       }
 
       // 1. Tokenize card directly with Authorize.net (card data never touches our server)
-      const opaque = await new Promise<AcceptOpaqueData>((resolve, reject) => {
-        const zip = getBillingZip?.()?.trim()
-        window.Accept!.dispatchData(
-          {
-            authData: {
-              clientKey: config.clientKey!,
-              apiLoginID: config.apiLoginId!,
+      const dispatchCard = () =>
+        new Promise<AcceptOpaqueData>((resolve, reject) => {
+          const zip = getBillingZip?.()?.trim()
+          window.Accept!.dispatchData(
+            {
+              authData: {
+                clientKey: config.clientKey!,
+                apiLoginID: config.apiLoginId!,
+              },
+              cardData: {
+                cardNumber: digits,
+                month: expDigits.slice(0, 2),
+                year: `20${expDigits.slice(2, 4)}`,
+                cardCode: cvvDigits,
+                ...(zip ? { zip: zip.slice(0, 20) } : {}),
+              },
             },
-            cardData: {
-              cardNumber: digits,
-              month: expDigits.slice(0, 2),
-              year: `20${expDigits.slice(2, 4)}`,
-              cardCode: cvvDigits,
-              ...(zip ? { zip: zip.slice(0, 20) } : {}),
+            (response) => {
+              if (response.messages.resultCode === "Error" || !response.opaqueData) {
+                const isNotReady = response.messages.message?.some((m) => m.code === "E_WC_03")
+                const msg =
+                  response.messages.message?.map((m) => m.text).join(" ") || copy.errGeneric
+                const err = new Error(msg) as Error & { code?: string }
+                if (isNotReady) err.code = "E_WC_03"
+                reject(err)
+                return
+              }
+              resolve(response.opaqueData)
             },
-          },
-          (response) => {
-            if (response.messages.resultCode === "Error" || !response.opaqueData) {
-              const msg =
-                response.messages.message?.map((m) => m.text).join(" ") || copy.errGeneric
-              reject(new Error(msg))
-              return
-            }
-            resolve(response.opaqueData)
-          },
-        )
-      })
+          )
+        })
+
+      let opaque: AcceptOpaqueData
+      try {
+        opaque = await dispatchCard()
+      } catch (err) {
+        if ((err as { code?: string })?.code === "E_WC_03") {
+          await waitForAcceptCore(6000)
+          opaque = await dispatchCard()
+        } else {
+          throw err
+        }
+      }
 
       // 2. Ensure order exists in DB (or reuse existing order number)
       const orderNumber = await getOrderNumber()
