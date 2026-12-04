@@ -50,7 +50,7 @@ export function ProductCard({ product, store, rating }: { product: Product; stor
           </span>
         ) : BLACK_FRIDAY_PROMO.active ? (
           <span className="rounded-md absolute left-2 top-2 bg-zinc-950/90 px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-white shadow-chip sm:left-2.5 sm:top-2.5 sm:px-2">
-            <span className="text-primary">−{BLACK_FRIDAY_PROMO.discountPercent}%</span> BF
+            <span className="text-primary">−{BLACK_FRIDAY_PROMO.discountPercent}%</span> DEC
           </span>
         ) : null}
       </div>

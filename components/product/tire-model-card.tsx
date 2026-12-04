@@ -56,7 +56,7 @@ export function TireModelCard({ variants, store }: { variants: TireCardVariant[]
         />
         {BLACK_FRIDAY_PROMO.active && (
           <span className="absolute left-2.5 top-2.5 rounded-sm bg-zinc-950/90 px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-white">
-            <span className="text-primary">−{BLACK_FRIDAY_PROMO.discountPercent}%</span> BF
+            <span className="text-primary">−{BLACK_FRIDAY_PROMO.discountPercent}%</span> DEC
           </span>
         )}
         <span className="absolute right-2.5 top-2.5 rounded-sm border border-border/80 bg-background/90 px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-foreground backdrop-blur-xs">
