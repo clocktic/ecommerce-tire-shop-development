@@ -47,7 +47,7 @@ export function Price({
               size === "lg" ? "px-2 py-0.5 text-xs" : "px-1.5 py-0.5 text-[10px]",
             )}
           >
-            {size === "lg" && BLACK_FRIDAY_PROMO.active ? `BLACK FRIDAY −${discountPct}%` : `−${discountPct}%`}
+            {size === "lg" && BLACK_FRIDAY_PROMO.active ? `DECEMBER SALE −${discountPct}%` : `−${discountPct}%`}
           </span>
         )}
         {size === "md" && <span className="text-xs text-muted-foreground">{t.product.each}</span>}

@@ -11,13 +11,13 @@ import { formatPrice } from "@/lib/markets"
 import { computePotentialMemberDiscountCents } from "@/lib/member-discount"
 
 const STACKING_NOTE: Record<ContentLang, string> = {
-  en: "Stacks on top of Black Friday −10% (already applied in the price above). No promo code needed.",
-  de: "Kombinierbar mit Black Friday −10% (bereits im Preis oben enthalten). Kein Gutscheincode nötig.",
-  fr: "Cumulable avec Black Friday −10% (déjà inclus dans le prix ci-dessus). Aucun code requis.",
-  it: "Cumulabile con Black Friday −10% (già applicato nel prezzo sopra). Nessun codice richiesto.",
-  es: "Acumulable con Black Friday −10% (ya aplicado en el precio superior). Sin código promocional.",
-  "es-419": "Acumulable con Black Friday −10% (ya aplicado en el precio superior). Sin código promocional.",
-  nl: "Stapelbaar met Black Friday −10% (al verwerkt in de bovenstaande prijs). Geen kortingscode nodig.",
+  en: "Stacks on top of the December Sale −10% (already applied in the price above). No promo code needed.",
+  de: "Kombinierbar mit dem Dezember-Sale −10% (bereits im Preis oben enthalten). Kein Gutscheincode nötig.",
+  fr: "Cumulable avec l'offre de décembre −10% (déjà incluse dans le prix ci-dessus). Aucun code requis.",
+  it: "Cumulabile con gli Sconti di Dicembre −10% (già applicati nel prezzo sopra). Nessun codice richiesto.",
+  es: "Acumulable con la Oferta de Diciembre −10% (ya aplicada en el precio superior). Sin código promocional.",
+  "es-419": "Acumulable con la Oferta de Diciembre −10% (ya aplicada en el precio superior). Sin código promocional.",
+  nl: "Stapelbaar met de December Actie −10% (al verwerkt in de bovenstaande prijs). Geen kortingscode nodig.",
 }
 
 export function ProductMemberCallout({ priceCents }: { priceCents: number }) {
