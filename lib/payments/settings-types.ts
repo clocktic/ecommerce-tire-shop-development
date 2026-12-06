@@ -14,8 +14,8 @@ export interface PaymentMethodSettings {
 export type PaymentSettingKey = keyof PaymentMethodSettings
 
 export const DEFAULT_PAYMENT_SETTINGS: PaymentMethodSettings = {
-  paypalUs: true,
-  paypalEu: true,
+  paypalUs: false,
+  paypalEu: false,
   shopifyUs: false,
   shopifyEu: false,
   squareUs: false,
