@@ -225,6 +225,11 @@ export function CheckoutForm({
           <p className="text-sm text-muted-foreground sm:col-span-2">
             {t.deliverTo}
           </p>
+          <p className="rounded-md border border-border/80 bg-muted/40 px-3 py-2 text-xs leading-relaxed text-muted-foreground sm:col-span-2">
+            {market === "us"
+              ? "Enter the shipping address where your tires should be delivered (home, work, or a local tire shop). If your card billing address is different, you can enter it separately in the card payment section."
+              : "Enter the shipping address where your tires should be delivered. If your card billing address is different, you can enter it separately in the card payment section."}
+          </p>
         </fieldset>
 
         <fieldset className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4 shadow-lifted sm:p-6">
@@ -288,6 +293,7 @@ export function CheckoutForm({
           authorizenetAction={
             <AuthorizeNetCardForm
               lang={store.lang}
+              market={market}
               amountFormatted={finalTotalFormatted}
               disabled={pending}
               requireAccepted={accepted}

@@ -423,14 +423,25 @@ export async function markAuthorizeNetOrderRefunded(orderNumber: string) {
     .where(eq(orders.id, existing.id))
 }
 
+export interface AuthorizeNetBillingAddress {
+  firstName?: string
+  lastName?: string
+  address: string
+  city: string
+  state?: string
+  zip: string
+  country?: string
+}
+
 export async function chargeAuthorizeNetOpaqueData(input: {
   orderNumber: string
   dataDescriptor: string
   dataValue: string
   customerIp?: string | null
+  billingAddress?: AuthorizeNetBillingAddress | null
 }): Promise<
   | { ok: true; orderNumber: string; transId: string; held?: boolean }
-  | { ok: false; error: string }
+  | { ok: false; error: string; avsMismatch?: boolean }
 > {
   const cfg = getAuthorizeNetConfig()
   if (!cfg.apiLoginId || !cfg.transactionKey) {
@@ -471,7 +482,7 @@ export async function chargeAuthorizeNetOpaqueData(input: {
   const { firstName, lastName } = splitName(order.shippingName)
   const market = order.market === "eu" ? "eu" : "us"
 
-  const addressBlock = {
+  const shippingBlock = {
     firstName,
     lastName,
     address: (order.shippingAddress1 || "").slice(0, 60),
@@ -480,6 +491,31 @@ export async function chargeAuthorizeNetOpaqueData(input: {
     zip: (order.shippingPostalCode || "").slice(0, 20),
     country: (order.shippingCountry || (market === "us" ? "US" : "DE")).slice(0, 60),
   }
+
+  const customBill =
+    input.billingAddress &&
+    input.billingAddress.address.trim() &&
+    input.billingAddress.zip.trim()
+      ? input.billingAddress
+      : null
+
+  const billToBlock = customBill
+    ? {
+        firstName: (customBill.firstName?.trim() || firstName).slice(0, 50),
+        lastName: (customBill.lastName?.trim() || lastName).slice(0, 50),
+        address: customBill.address.trim().slice(0, 60),
+        city: (customBill.city.trim() || order.shippingCity || "").slice(0, 40),
+        ...(customBill.state?.trim()
+          ? { state: customBill.state.trim().slice(0, 40) }
+          : {}),
+        zip: customBill.zip.trim().slice(0, 20),
+        country: (
+          customBill.country?.trim() ||
+          order.shippingCountry ||
+          (market === "us" ? "US" : "DE")
+        ).slice(0, 60),
+      }
+    : shippingBlock
 
   const ipv4 =
     input.customerIp && /^\d{1,3}(\.\d{1,3}){3}$/.test(input.customerIp.trim())
@@ -511,10 +547,10 @@ export async function chargeAuthorizeNetOpaqueData(input: {
           email: order.email.slice(0, 255),
         },
         billTo: {
-          ...addressBlock,
+          ...billToBlock,
           ...(order.phone ? { phoneNumber: order.phone.slice(0, 25) } : {}),
         },
-        shipTo: addressBlock,
+        shipTo: shippingBlock,
         ...(ipv4 ? { customerIP: ipv4 } : {}),
       },
     },
@@ -556,17 +592,26 @@ export async function chargeAuthorizeNetOpaqueData(input: {
     return { ok: true, orderNumber: order.orderNumber, transId, held: true }
   }
 
-  const errorText =
+  const errorCode = String(tr?.errors?.[0]?.errorCode || "").trim()
+  const rawErrorText =
     tr?.errors?.[0]?.errorText ||
     tr?.messages?.[0]?.description ||
     "Your card was declined. Please check your card details or try another card."
 
+  const avsMismatch =
+    errorCode === "27" || /\bAVS\b/i.test(rawErrorText) || /address verification/i.test(rawErrorText)
+
+  const errorText = avsMismatch
+    ? "Address verification (AVS) failed: your billing address does not match your card. Please enter your card's exact billing street address and ZIP code below and try again."
+    : rawErrorText
+
   console.warn("[authorizenet] Card charge declined:", {
     orderNumber: order.orderNumber,
     responseCode,
-    errorCode: tr?.errors?.[0]?.errorCode,
-    errorText,
+    errorCode,
+    avsMismatch,
+    errorText: rawErrorText,
   })
 
-  return { ok: false, error: errorText }
+  return { ok: false, error: errorText, ...(avsMismatch ? { avsMismatch: true } : {}) }
 }
