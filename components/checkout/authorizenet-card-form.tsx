@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react"
 import useSWR from "swr"
-import { AlertCircle, CreditCard, Loader2, Lock, ShieldCheck } from "lucide-react"
+import { AlertCircle, CreditCard, Info, Loader2, Lock, ShieldCheck } from "lucide-react"
 import type { ContentLang } from "@/lib/i18n/config"
 import { cn } from "@/lib/utils"
 
@@ -210,12 +210,22 @@ interface CardCopy {
   expiry: string
   expiryPlaceholder: string
   cvv: string
+  avsNotice: string
+  sameAsShipping: string
+  billingHeading: string
+  billingStreet: string
+  billingStreetPlaceholder: string
+  billingCity: string
+  billingState: string
+  billingZip: string
+  billingCountry: string
   payNow: string
   processing: string
   secureNote: string
   errCardNumber: string
   errExpiry: string
   errCvv: string
+  errBillingAddress: string
   errAcceptTerms: string
   errGeneric: string
 }
@@ -227,12 +237,23 @@ const CARD_COPY: Record<ContentLang, CardCopy> = {
     expiry: "Expiration",
     expiryPlaceholder: "MM / YY",
     cvv: "Security code",
+    avsNotice:
+      "Billing address must match your card statement (AVS). Shipping to a tire shop or different address? Uncheck below and enter your card's billing address.",
+    sameAsShipping: "Billing address is the same as shipping address",
+    billingHeading: "Card billing address",
+    billingStreet: "Billing street address",
+    billingStreetPlaceholder: "123 Main St, Apt 4B",
+    billingCity: "City",
+    billingState: "State / Province",
+    billingZip: "ZIP / Postal code",
+    billingCountry: "Country",
     payNow: "Pay now",
     processing: "Processing payment...",
     secureNote: "256-bit SSL encrypted · Card data sent directly to Authorize.net",
     errCardNumber: "Please enter a valid card number.",
     errExpiry: "Please enter a valid expiration date (MM / YY).",
     errCvv: "Please enter a valid security code.",
+    errBillingAddress: "Please enter your card's billing street address, city, and ZIP / postal code.",
     errAcceptTerms: "Please accept the terms and policies above before paying.",
     errGeneric: "Payment could not be completed. Please try again.",
   },
@@ -242,12 +263,23 @@ const CARD_COPY: Record<ContentLang, CardCopy> = {
     expiry: "Gültig bis",
     expiryPlaceholder: "MM / JJ",
     cvv: "Prüfziffer",
+    avsNotice:
+      "Die Rechnungsadresse muss mit Ihrer Karte übereinstimmen (AVS). Lieferung an eine Werkstatt oder andere Adresse? Entfernen Sie den Haken und geben Sie Ihre Rechnungsadresse ein.",
+    sameAsShipping: "Rechnungsadresse entspricht der Lieferadresse",
+    billingHeading: "Rechnungsadresse der Karte",
+    billingStreet: "Straße und Hausnummer",
+    billingStreetPlaceholder: "Musterstraße 12",
+    billingCity: "Stadt",
+    billingState: "Bundesland / Region",
+    billingZip: "PLZ",
+    billingCountry: "Land",
     payNow: "Jetzt bezahlen",
     processing: "Zahlung wird verarbeitet...",
     secureNote: "256-Bit-SSL verschlüsselt · Direkt über Authorize.net",
     errCardNumber: "Bitte geben Sie eine gültige Kartennummer ein.",
     errExpiry: "Bitte geben Sie ein gültiges Ablaufdatum ein (MM / JJ).",
     errCvv: "Bitte geben Sie eine gültige Prüfziffer ein.",
+    errBillingAddress: "Bitte geben Sie Straße, Stadt und PLZ Ihrer Rechnungsadresse ein.",
     errAcceptTerms: "Bitte akzeptieren Sie zuerst die obenstehenden Bedingungen.",
     errGeneric: "Zahlung konnte nicht abgeschlossen werden. Bitte erneut versuchen.",
   },
@@ -257,12 +289,23 @@ const CARD_COPY: Record<ContentLang, CardCopy> = {
     expiry: "Expiration",
     expiryPlaceholder: "MM / AA",
     cvv: "Code sécurité",
+    avsNotice:
+      "L'adresse de facturation doit correspondre à votre carte (AVS). Livraison vers un garage ou une autre adresse ? Décochez ci-dessous pour saisir votre adresse de facturation.",
+    sameAsShipping: "L'adresse de facturation est identique à l'adresse de livraison",
+    billingHeading: "Adresse de facturation de la carte",
+    billingStreet: "Adresse (rue et numéro)",
+    billingStreetPlaceholder: "12 Rue de la Paix",
+    billingCity: "Ville",
+    billingState: "Région / État",
+    billingZip: "Code postal",
+    billingCountry: "Pays",
     payNow: "Payer maintenant",
     processing: "Traitement du paiement...",
     secureNote: "Chiffrement SSL 256 bits · Traitement direct Authorize.net",
     errCardNumber: "Veuillez saisir un numéro de carte valide.",
     errExpiry: "Veuillez saisir une date d'expiration valide (MM / AA).",
     errCvv: "Veuillez saisir un code de sécurité valide.",
+    errBillingAddress: "Veuillez saisir l'adresse, la ville et le code postal de facturation.",
     errAcceptTerms: "Veuillez accepter les conditions ci-dessus avant de payer.",
     errGeneric: "Le paiement n'a pas pu être effectué. Veuillez réessayer.",
   },
@@ -272,12 +315,23 @@ const CARD_COPY: Record<ContentLang, CardCopy> = {
     expiry: "Scadenza",
     expiryPlaceholder: "MM / AA",
     cvv: "Codice sicurezza",
+    avsNotice:
+      "L'indirizzo di fatturazione deve corrispondere alla carta (AVS). Spedizione a un gommista o altro indirizzo? Deseleziona sotto e inserisci l'indirizzo di fatturazione.",
+    sameAsShipping: "L'indirizzo di fatturazione coincide con quello di spedizione",
+    billingHeading: "Indirizzo di fatturazione della carta",
+    billingStreet: "Via e numero civico",
+    billingStreetPlaceholder: "Via Roma 12",
+    billingCity: "Città",
+    billingState: "Provincia / Stato",
+    billingZip: "CAP",
+    billingCountry: "Paese",
     payNow: "Paga ora",
     processing: "Elaborazione pagamento...",
     secureNote: "Crittografia SSL 256-bit · Elaborato da Authorize.net",
     errCardNumber: "Inserisci un numero di carta valido.",
     errExpiry: "Inserisci una data di scadenza valida (MM / AA).",
     errCvv: "Inserisci un codice di sicurezza valido.",
+    errBillingAddress: "Inserisci via, città e CAP dell'indirizzo di fatturazione.",
     errAcceptTerms: "Accetta prima i termini e le condizioni sopra indicati.",
     errGeneric: "Impossibile completare il pagamento. Riprova.",
   },
@@ -287,12 +341,23 @@ const CARD_COPY: Record<ContentLang, CardCopy> = {
     expiry: "Caducidad",
     expiryPlaceholder: "MM / AA",
     cvv: "Código seguridad",
+    avsNotice:
+      "La dirección de facturación debe coincidir con tu tarjeta (AVS). ¿Envías a un taller u otra dirección? Desmarca abajo e indica la dirección de facturación de tu tarjeta.",
+    sameAsShipping: "La dirección de facturación es la misma que la de envío",
+    billingHeading: "Dirección de facturación de la tarjeta",
+    billingStreet: "Dirección (calle y número)",
+    billingStreetPlaceholder: "Calle Mayor 12",
+    billingCity: "Ciudad",
+    billingState: "Provincia / Estado",
+    billingZip: "Código postal",
+    billingCountry: "País",
     payNow: "Pagar ahora",
     processing: "Procesando pago...",
     secureNote: "Cifrado SSL de 256 bits · Procesado por Authorize.net",
     errCardNumber: "Introduce un número de tarjeta válido.",
     errExpiry: "Introduce una fecha de caducidad válida (MM / AA).",
     errCvv: "Introduce un código de seguridad válido.",
+    errBillingAddress: "Introduce la calle, ciudad y código postal de facturación de tu tarjeta.",
     errAcceptTerms: "Acepta primero los términos y condiciones anteriores.",
     errGeneric: "No se pudo completar el pago. Inténtalo de nuevo.",
   },
@@ -302,12 +367,23 @@ const CARD_COPY: Record<ContentLang, CardCopy> = {
     expiry: "Vencimiento",
     expiryPlaceholder: "MM / AA",
     cvv: "Código seguridad",
+    avsNotice:
+      "La dirección de facturación debe coincidir con tu tarjeta (AVS). ¿Envías a un taller u otra dirección? Desmarca abajo e ingresa la dirección de facturación de tu tarjeta.",
+    sameAsShipping: "La dirección de facturación es la misma que la de envío",
+    billingHeading: "Dirección de facturación de la tarjeta",
+    billingStreet: "Dirección de facturación",
+    billingStreetPlaceholder: "123 Main St, Apt 4B",
+    billingCity: "Ciudad",
+    billingState: "Estado",
+    billingZip: "Código postal (ZIP)",
+    billingCountry: "País",
     payNow: "Pagar ahora",
     processing: "Procesando pago...",
     secureNote: "Cifrado SSL de 256 bits · Procesado por Authorize.net",
     errCardNumber: "Ingresa un número de tarjeta válido.",
     errExpiry: "Ingresa una fecha de vencimiento válida (MM / AA).",
     errCvv: "Ingresa un código de seguridad válido.",
+    errBillingAddress: "Ingresa la dirección, ciudad y código postal de facturación de tu tarjeta.",
     errAcceptTerms: "Acepta primero los términos y condiciones anteriores.",
     errGeneric: "No se pudo completar el pago. Inténtalo de nuevo.",
   },
@@ -317,12 +393,23 @@ const CARD_COPY: Record<ContentLang, CardCopy> = {
     expiry: "Vervaldatum",
     expiryPlaceholder: "MM / JJ",
     cvv: "Beveiligingscode",
+    avsNotice:
+      "Het factuuradres moet overeenkomen met uw kaart (AVS). Levering aan een garage of ander adres? Vink hieronder uit en vul het factuuradres van uw kaart in.",
+    sameAsShipping: "Factuuradres is gelijk aan bezorgadres",
+    billingHeading: "Factuuradres van de kaart",
+    billingStreet: "Straat en huisnummer",
+    billingStreetPlaceholder: "Hoofdstraat 12",
+    billingCity: "Plaats",
+    billingState: "Provincie / Regio",
+    billingZip: "Postcode",
+    billingCountry: "Land",
     payNow: "Nu betalen",
     processing: "Betaling verwerken...",
     secureNote: "256-bit SSL versleuteld · Direct via Authorize.net",
     errCardNumber: "Voer een geldig kaartnummer in.",
     errExpiry: "Voer een geldige vervaldatum in (MM / JJ).",
     errCvv: "Voer een geldige beveiligingscode in.",
+    errBillingAddress: "Voer straat, plaats en postcode van uw factuuradres in.",
     errAcceptTerms: "Accepteer eerst de bovenstaande voorwaarden.",
     errGeneric: "Betaling kon niet worden voltooid. Probeer het opnieuw.",
   },
@@ -353,6 +440,7 @@ function BrandBadge({ brand }: { brand: CardBrand }) {
 
 export function AuthorizeNetCardForm({
   lang = "en",
+  market = "us",
   amountFormatted,
   disabled = false,
   requireAccepted,
@@ -362,6 +450,7 @@ export function AuthorizeNetCardForm({
   onSuccess,
 }: {
   lang?: string
+  market?: "us" | "eu"
   amountFormatted?: string
   disabled?: boolean
   requireAccepted?: boolean
@@ -388,10 +477,17 @@ export function AuthorizeNetCardForm({
   const [cardNumber, setCardNumber] = useState("")
   const [expiry, setExpiry] = useState("")
   const [cvv, setCvv] = useState("")
+  const [sameAsShipping, setSameAsShipping] = useState(true)
+  const [billingStreet, setBillingStreet] = useState("")
+  const [billingCity, setBillingCity] = useState("")
+  const [billingState, setBillingState] = useState("")
+  const [billingZip, setBillingZip] = useState("")
+  const [billingCountry, setBillingCountry] = useState(market === "us" ? "US" : "")
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const expiryRef = useRef<HTMLInputElement | null>(null)
   const cvvRef = useRef<HTMLInputElement | null>(null)
+  const billingStreetRef = useRef<HTMLInputElement | null>(null)
 
   const rawDigits = cardNumber.replace(/\D/g, "")
   const brand = detectBrand(rawDigits)
@@ -467,6 +563,19 @@ export function AuthorizeNetCardForm({
       return
     }
 
+    if (!sameAsShipping) {
+      if (
+        !billingStreet.trim() ||
+        !billingCity.trim() ||
+        !billingZip.trim() ||
+        (market === "us" && !billingState.trim())
+      ) {
+        setError(copy.errBillingAddress)
+        billingStreetRef.current?.focus()
+        return
+      }
+    }
+
     if (!config?.configured || !config.apiLoginId || !config.clientKey) {
       setError(copy.errGeneric)
       return
@@ -484,7 +593,7 @@ export function AuthorizeNetCardForm({
       // 1. Tokenize card directly with Authorize.net (card data never touches our server)
       const dispatchCard = () =>
         new Promise<AcceptOpaqueData>((resolve, reject) => {
-          const zip = getBillingZip?.()?.trim()
+          const zip = (!sameAsShipping ? billingZip : getBillingZip?.())?.trim()
           window.Accept!.dispatchData(
             {
               authData: {
@@ -541,6 +650,17 @@ export function AuthorizeNetCardForm({
           orderNumber,
           dataDescriptor: opaque.dataDescriptor,
           dataValue: opaque.dataValue,
+          ...(!sameAsShipping
+            ? {
+                billingAddress: {
+                  address: billingStreet.trim(),
+                  city: billingCity.trim(),
+                  state: billingState.trim() || undefined,
+                  zip: billingZip.trim(),
+                  country: billingCountry.trim() || undefined,
+                },
+              }
+            : {}),
         }),
       })
 
@@ -548,9 +668,13 @@ export function AuthorizeNetCardForm({
         ok?: boolean
         orderNumber?: string
         error?: string
+        avsMismatch?: boolean
       }
 
       if (!chargeRes.ok || !chargeData.ok) {
+        if (chargeData.avsMismatch) {
+          setSameAsShipping(false)
+        }
         setError(chargeData.error || copy.errGeneric)
         return
       }
@@ -562,9 +686,15 @@ export function AuthorizeNetCardForm({
       setSubmitting(false)
     }
   }, [
+    billingCity,
+    billingCountry,
+    billingState,
+    billingStreet,
+    billingZip,
     cardNumber,
     config,
     copy.errAcceptTerms,
+    copy.errBillingAddress,
     copy.errCardNumber,
     copy.errCvv,
     copy.errExpiry,
@@ -574,8 +704,10 @@ export function AuthorizeNetCardForm({
     expiry,
     getBillingZip,
     getOrderNumber,
+    market,
     onSuccess,
     requireAccepted,
+    sameAsShipping,
     submitting,
     validateBeforePay,
   ])
@@ -673,6 +805,149 @@ export function AuthorizeNetCardForm({
             />
           </div>
         </div>
+      </div>
+
+      {/* AVS Billing Address Notice + Separate Billing Address Toggle */}
+      <div className="flex flex-col gap-3 rounded-lg border border-border/80 bg-muted/40 p-3">
+        <div className="flex items-start gap-2 text-xs leading-relaxed text-muted-foreground">
+          <Info className="mt-0.5 size-3.5 shrink-0 text-primary" aria-hidden="true" />
+          <span>{copy.avsNotice}</span>
+        </div>
+
+        <label className="flex cursor-pointer items-center gap-2.5 text-xs font-medium text-foreground select-none">
+          <input
+            type="checkbox"
+            checked={sameAsShipping}
+            disabled={submitting || disabled}
+            onChange={(e) => {
+              setError(null)
+              setSameAsShipping(e.target.checked)
+            }}
+            className="size-4 shrink-0 rounded accent-primary"
+          />
+          <span>{copy.sameAsShipping}</span>
+        </label>
+
+        {!sameAsShipping && (
+          <div className="flex flex-col gap-2.5 border-t border-border/70 pt-3">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-foreground">
+              {copy.billingHeading}
+            </p>
+            <div className="flex flex-col gap-1">
+              <label
+                htmlFor="anet-billing-street"
+                className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground"
+              >
+                {copy.billingStreet}
+              </label>
+              <input
+                ref={billingStreetRef}
+                id="anet-billing-street"
+                type="text"
+                autoComplete="billing street-address"
+                placeholder={copy.billingStreetPlaceholder}
+                value={billingStreet}
+                onChange={(e) => {
+                  setError(null)
+                  setBillingStreet(e.target.value)
+                }}
+                disabled={submitting || disabled}
+                className="h-11 w-full rounded-md border border-border bg-background px-3 text-base text-foreground placeholder:text-muted-foreground/50 focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none disabled:opacity-50 sm:h-10 sm:text-sm"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5">
+              <div className="flex flex-col gap-1">
+                <label
+                  htmlFor="anet-billing-zip"
+                  className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground"
+                >
+                  {copy.billingZip}
+                </label>
+                <input
+                  id="anet-billing-zip"
+                  type="text"
+                  autoComplete="billing postal-code"
+                  placeholder={market === "us" ? "90210" : "10115"}
+                  value={billingZip}
+                  onChange={(e) => {
+                    setError(null)
+                    setBillingZip(e.target.value)
+                  }}
+                  disabled={submitting || disabled}
+                  className="h-11 w-full rounded-md border border-border bg-background px-3 text-base text-foreground placeholder:text-muted-foreground/50 focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none disabled:opacity-50 sm:h-10 sm:text-sm"
+                />
+              </div>
+
+              <div className="flex flex-col gap-1">
+                <label
+                  htmlFor="anet-billing-city"
+                  className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground"
+                >
+                  {copy.billingCity}
+                </label>
+                <input
+                  id="anet-billing-city"
+                  type="text"
+                  autoComplete="billing address-level2"
+                  value={billingCity}
+                  onChange={(e) => {
+                    setError(null)
+                    setBillingCity(e.target.value)
+                  }}
+                  disabled={submitting || disabled}
+                  className="h-11 w-full rounded-md border border-border bg-background px-3 text-base text-foreground placeholder:text-muted-foreground/50 focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none disabled:opacity-50 sm:h-10 sm:text-sm"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5">
+              <div className="flex flex-col gap-1">
+                <label
+                  htmlFor="anet-billing-state"
+                  className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground"
+                >
+                  {copy.billingState}
+                </label>
+                <input
+                  id="anet-billing-state"
+                  type="text"
+                  autoComplete="billing address-level1"
+                  placeholder={market === "us" ? "CA" : ""}
+                  value={billingState}
+                  onChange={(e) => {
+                    setError(null)
+                    setBillingState(e.target.value)
+                  }}
+                  disabled={submitting || disabled}
+                  className="h-11 w-full rounded-md border border-border bg-background px-3 text-base text-foreground placeholder:text-muted-foreground/50 focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none disabled:opacity-50 sm:h-10 sm:text-sm"
+                />
+              </div>
+
+              <div className="flex flex-col gap-1">
+                <label
+                  htmlFor="anet-billing-country"
+                  className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground"
+                >
+                  {copy.billingCountry}
+                </label>
+                <input
+                  id="anet-billing-country"
+                  type="text"
+                  autoComplete="billing country-name"
+                  placeholder={market === "us" ? "US" : "DE"}
+                  value={billingCountry}
+                  onChange={(e) => {
+                    setError(null)
+                    setBillingCountry(e.target.value)
+                  }}
+                  disabled={submitting || disabled}
+                  className="h-11 w-full rounded-md border border-border bg-background px-3 text-base text-foreground placeholder:text-muted-foreground/50 focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none disabled:opacity-50 sm:h-10 sm:text-sm"
+                />
+              </div>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Inline error banner */}

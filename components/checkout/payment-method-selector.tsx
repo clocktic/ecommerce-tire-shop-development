@@ -251,7 +251,8 @@ export function PaymentMethodSelector({
   const showAuthorizeNet =
     isMethodEnabledForMarket(effectiveSettings, "authorizenet", market) &&
     Boolean(authorizenetAction)
-  const showPayPal = isMethodEnabledForMarket(effectiveSettings, "paypal", market)
+  const showPayPal =
+    PAYPAL_CHECKOUT_ENABLED && isMethodEnabledForMarket(effectiveSettings, "paypal", market)
   const showSquare =
     isMethodEnabledForMarket(effectiveSettings, "square", market) && Boolean(squareAction)
   const showZen =

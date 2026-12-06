@@ -150,6 +150,7 @@ export function OrderPayPalSection({
         authorizenetAction={
           <AuthorizeNetCardForm
             lang={lang}
+            market={market}
             amountFormatted={totalFormatted}
             getOrderNumber={async () => orderNumber}
             onSuccess={() => {
