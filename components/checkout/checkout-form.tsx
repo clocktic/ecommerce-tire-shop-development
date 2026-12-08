@@ -22,6 +22,12 @@ import {
   isMethodEnabledForMarket,
   type PaymentMethodSettings,
 } from "@/lib/payments/settings-types"
+import {
+  DEFAULT_MANUAL_TRANSFER_SETTINGS,
+  getEnabledManualTransferMethods,
+  getManualTransferCopy,
+  type ManualTransferSettings,
+} from "@/lib/payments/manual-transfers-types"
 import { useCart } from "@/components/cart/cart-provider"
 import { SummaryRows } from "@/components/cart/cart-view"
 import { useI18n } from "@/components/i18n/i18n-provider"
@@ -37,8 +43,10 @@ import { PaymentBadges } from "@/components/ui/payment-badges"
 
 export function CheckoutForm({
   paymentSettings = DEFAULT_PAYMENT_SETTINGS,
+  manualTransferSettings = DEFAULT_MANUAL_TRANSFER_SETTINGS,
 }: {
   paymentSettings?: PaymentMethodSettings
+  manualTransferSettings?: ManualTransferSettings
 }) {
   const { lines, subtotalCents, clear } = useCart()
   const { store, t: dict, x, intl } = useI18n()
@@ -47,6 +55,12 @@ export function CheckoutForm({
   const router = useRouter()
   const { data: session } = useSession()
   const [accepted, setAccepted] = useState(false)
+  const [manualTransferNote, setManualTransferNote] = useState("")
+  const enabledManualMethods = getEnabledManualTransferMethods(manualTransferSettings, market)
+  const firstManualChoice: PaymentChoice | null =
+    enabledManualMethods.length > 0
+      ? (`manual_${enabledManualMethods[0]}` as PaymentChoice)
+      : null
   const initialChoice: PaymentChoice =
     isMethodEnabledForMarket(paymentSettings, "authorizenet", market)
       ? "authorizenet"
@@ -59,7 +73,7 @@ export function CheckoutForm({
               ? "card"
               : isMethodEnabledForMarket(paymentSettings, "sepa", "eu")
                 ? "sepa"
-                : "ngenius"
+                : firstManualChoice ?? "ngenius"
         : isMethodEnabledForMarket(paymentSettings, "paypal", "us")
           ? "paypal"
           : isMethodEnabledForMarket(paymentSettings, "square", "us")
@@ -68,10 +82,13 @@ export function CheckoutForm({
               ? "card"
               : isMethodEnabledForMarket(paymentSettings, "zen", "us")
                 ? "zen"
-                : PAYPAL_CHECKOUT_ENABLED
-                  ? "paypal"
-                  : "card"
+                : firstManualChoice
+                  ? firstManualChoice
+                  : PAYPAL_CHECKOUT_ENABLED
+                    ? "paypal"
+                    : "card"
   const [paymentChoice, setPaymentChoice] = useState<PaymentChoice>(initialChoice)
+  const manualCopy = getManualTransferCopy(store.lang)
   const [failed, setFailed] = useState(false)
   const [placed, setPlaced] = useState(false)
   const [pending, startTransition] = useTransition()
@@ -135,15 +152,25 @@ export function CheckoutForm({
             country: get("country"),
             accepted,
             paymentProvider:
-              market === "eu" && paymentChoice === "sepa"
-                ? "sepa"
-                : market === "eu" && paymentChoice === "ngenius"
-                  ? "ngenius"
-                  : market === "us" && paymentChoice === "square"
-                    ? "square"
-                    : market === "us" && paymentChoice === "zen"
-                      ? "zen"
-                      : "shopify",
+              paymentChoice === "manual_ach" ||
+              paymentChoice === "manual_zelle" ||
+              paymentChoice === "manual_wire"
+                ? paymentChoice
+                : market === "eu" && paymentChoice === "sepa"
+                  ? "sepa"
+                  : market === "eu" && paymentChoice === "ngenius"
+                    ? "ngenius"
+                    : market === "us" && paymentChoice === "square"
+                      ? "square"
+                      : market === "us" && paymentChoice === "zen"
+                        ? "zen"
+                        : "shopify",
+            manualTransferNote:
+              paymentChoice === "manual_ach" ||
+              paymentChoice === "manual_zelle" ||
+              paymentChoice === "manual_wire"
+                ? manualTransferNote
+                : undefined,
           })
           if (!result.ok) {
             setFailed(true)
@@ -152,9 +179,13 @@ export function CheckoutForm({
           setPlaced(true)
           clear()
           const orderPath =
-            market === "eu" && paymentChoice === "sepa"
-              ? `/order/${result.orderNumber}?method=sepa`
-              : `/order/${result.orderNumber}`
+            paymentChoice === "manual_ach" ||
+            paymentChoice === "manual_zelle" ||
+            paymentChoice === "manual_wire"
+              ? `/order/${result.orderNumber}?method=${paymentChoice}`
+              : market === "eu" && paymentChoice === "sepa"
+                ? `/order/${result.orderNumber}?method=sepa`
+                : `/order/${result.orderNumber}`
           if (result.forwardUrl) {
             if (window.self !== window.top) {
               window.open(result.forwardUrl, "_blank", "noopener,noreferrer")
@@ -288,8 +319,36 @@ export function CheckoutForm({
           lang={store.lang}
           market={market}
           settings={paymentSettings}
+          manualTransferSettings={manualTransferSettings}
           choice={paymentChoice}
           onChoiceChange={setPaymentChoice}
+          manualTransferAction={(method) => (
+            <div className="flex flex-col gap-3">
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                {manualCopy.howItWorks}
+              </p>
+              <div className="flex flex-col gap-1">
+                <label
+                  htmlFor={`manual-note-${method}`}
+                  className="font-mono text-[10px] font-semibold uppercase tracking-wider text-muted-foreground"
+                >
+                  {manualCopy.noteLabel}
+                </label>
+                <input
+                  id={`manual-note-${method}`}
+                  type="text"
+                  value={manualTransferNote}
+                  onChange={(e) => setManualTransferNote(e.target.value)}
+                  placeholder={manualCopy.notePlaceholder}
+                  maxLength={300}
+                  className="h-10 w-full rounded-md border border-border bg-background px-3 text-sm"
+                />
+              </div>
+              <PayButton pending={pending}>
+                {pending ? x.checkout.placing : manualCopy.methods[method].cta}
+              </PayButton>
+            </div>
+          )}
           authorizenetAction={
             <AuthorizeNetCardForm
               lang={store.lang}

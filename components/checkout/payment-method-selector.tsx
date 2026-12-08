@@ -10,9 +10,26 @@ import {
   isMethodEnabledForMarket,
   type PaymentMethodSettings,
 } from "@/lib/payments/settings-types"
+import {
+  DEFAULT_MANUAL_TRANSFER_SETTINGS,
+  getEnabledManualTransferMethods,
+  getManualTransferCopy,
+  type ManualTransferMethod,
+  type ManualTransferSettings,
+} from "@/lib/payments/manual-transfers-types"
 import { cn } from "@/lib/utils"
 
-export type PaymentChoice = "authorizenet" | "square" | "zen" | "ngenius" | "sepa" | "card" | "paypal"
+export type PaymentChoice =
+  | "authorizenet"
+  | "square"
+  | "zen"
+  | "ngenius"
+  | "sepa"
+  | "card"
+  | "paypal"
+  | "manual_ach"
+  | "manual_zelle"
+  | "manual_wire"
 
 export const SHOPIFY_CHECKOUT_ENABLED = false
 export const SQUARE_CHECKOUT_ENABLED = false
@@ -222,6 +239,7 @@ export function PaymentMethodSelector({
   lang = "en",
   market = "us",
   settings,
+  manualTransferSettings,
   choice: controlledChoice,
   defaultChoice: initialChoice,
   onChoiceChange,
@@ -232,10 +250,12 @@ export function PaymentMethodSelector({
   sepaAction,
   cardAction,
   paypalAction,
+  manualTransferAction,
 }: {
   lang?: string
   market?: Market
   settings?: PaymentMethodSettings
+  manualTransferSettings?: ManualTransferSettings
   choice?: PaymentChoice
   defaultChoice?: PaymentChoice
   onChoiceChange?: (choice: PaymentChoice) => void
@@ -246,8 +266,23 @@ export function PaymentMethodSelector({
   sepaAction?: React.ReactNode
   cardAction: React.ReactNode
   paypalAction: React.ReactNode
+  manualTransferAction?: (method: ManualTransferMethod) => React.ReactNode
 }) {
   const effectiveSettings = settings ?? DEFAULT_PAYMENT_SETTINGS
+  const effectiveManual = manualTransferSettings ?? DEFAULT_MANUAL_TRANSFER_SETTINGS
+  const enabledManualMethods = manualTransferAction
+    ? getEnabledManualTransferMethods(effectiveManual, market)
+    : []
+  const showManualAch = enabledManualMethods.includes("ach")
+  const showManualZelle = enabledManualMethods.includes("zelle")
+  const showManualWire = enabledManualMethods.includes("wire")
+  const firstManualChoice: PaymentChoice | null = showManualAch
+    ? "manual_ach"
+    : showManualZelle
+      ? "manual_zelle"
+      : showManualWire
+        ? "manual_wire"
+        : null
   const showAuthorizeNet =
     isMethodEnabledForMarket(effectiveSettings, "authorizenet", market) &&
     Boolean(authorizenetAction)
@@ -283,7 +318,7 @@ export function PaymentMethodSelector({
                     ? "card"
                     : showSepa
                       ? "sepa"
-                      : "paypal"
+                      : firstManualChoice ?? "paypal"
   const [internalChoice, setInternalChoice] = useState<PaymentChoice>(initialChoice ?? fallbackChoice)
   const rawChoice = controlledChoice ?? internalChoice
   const choice: PaymentChoice =
@@ -300,14 +335,21 @@ export function PaymentMethodSelector({
               : rawChoice === "card" && !showCard
                 ? fallbackChoice
                 : rawChoice === "paypal" && !showPayPal
-                ? fallbackChoice
-                : rawChoice
+                  ? fallbackChoice
+                  : rawChoice === "manual_ach" && !showManualAch
+                    ? fallbackChoice
+                    : rawChoice === "manual_zelle" && !showManualZelle
+                      ? fallbackChoice
+                      : rawChoice === "manual_wire" && !showManualWire
+                        ? fallbackChoice
+                        : rawChoice
   const setChoice = (next: PaymentChoice) => {
     setInternalChoice(next)
     onChoiceChange?.(next)
   }
   const c = getPaymentMethodCopy(lang)
   const sepaCopy = getSepaCopy(lang)
+  const manualCopy = getManualTransferCopy(lang)
 
   const cardBlock = showCard ? (
     <div
@@ -758,6 +800,85 @@ export function PaymentMethodSelector({
         )}
         {!isUs && paypalBlock}
         {!isUs && cardBlock}
+        {enabledManualMethods.length > 0 && (
+          <div className="flex flex-col gap-2.5 pt-1">
+            {effectiveManual.checkoutNotice && (
+              <p className="rounded-md border border-border/80 bg-muted/40 px-3 py-2 text-xs leading-relaxed text-muted-foreground">
+                {effectiveManual.checkoutNotice}
+              </p>
+            )}
+            {enabledManualMethods.map((method) => {
+              const methodChoice = `manual_${method}` as PaymentChoice
+              const selected = choice === methodChoice
+              const info = manualCopy.methods[method]
+              const badgeColor =
+                method === "zelle"
+                  ? "bg-[#6D1ED4] text-white"
+                  : method === "wire"
+                    ? "bg-[#11171F] text-white dark:bg-foreground dark:text-background"
+                    : "bg-[#0B5FFF] text-white"
+              return (
+                <div
+                  key={methodChoice}
+                  className={cn(
+                    "rounded-lg border transition-colors",
+                    selected
+                      ? "border-primary/80 bg-secondary/45 shadow-[0_0_0_1px_rgba(220,38,38,0.25)]"
+                      : "border-border bg-secondary/20 hover:border-border/80",
+                  )}
+                >
+                  <button
+                    type="button"
+                    onClick={() => setChoice(methodChoice)}
+                    className="flex w-full items-start gap-2.5 p-3 text-left sm:gap-3 sm:p-3.5"
+                  >
+                    <span
+                      className={cn(
+                        "mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full border",
+                        selected
+                          ? "border-primary bg-primary text-primary-foreground"
+                          : "border-muted-foreground/50",
+                      )}
+                      aria-hidden="true"
+                    >
+                      {selected && <span className="size-1.5 rounded-full bg-white" />}
+                    </span>
+                    <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+                      <span className="text-sm font-semibold leading-snug text-foreground">
+                        {info.title}
+                      </span>
+                      <div className="flex flex-wrap items-center gap-1">
+                        <span
+                          className={cn(
+                            "rounded px-1.5 py-0.5 font-mono text-[10px] font-bold tracking-tight",
+                            badgeColor,
+                          )}
+                        >
+                          {info.badge}
+                        </span>
+                        <span className="rounded border border-border/80 bg-background/80 px-1.5 py-0.5 font-mono text-[10px] font-semibold tracking-tight text-foreground">
+                          Direct Transfer
+                        </span>
+                        <span className="rounded border border-emerald-500/40 bg-emerald-500/10 px-1.5 py-0.5 font-mono text-[10px] font-semibold tracking-tight text-emerald-700 dark:text-emerald-400">
+                          0% Fee
+                        </span>
+                      </div>
+                      <p className="text-xs leading-snug text-muted-foreground">
+                        {info.description}
+                      </p>
+                    </div>
+                  </button>
+
+                  {selected && manualTransferAction && (
+                    <div className="flex flex-col gap-3 border-t border-border/60 px-3 pt-3 pb-3 sm:px-3.5 sm:pb-3.5">
+                      {manualTransferAction(method)}
+                    </div>
+                  )}
+                </div>
+              )
+            })}
+          </div>
+        )}
       </div>
     </div>
   )

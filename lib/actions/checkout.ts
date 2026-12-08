@@ -24,6 +24,16 @@ import { createSquarePaymentLink } from "@/lib/payments/square"
 import { createZenHostedForm } from "@/lib/payments/zen"
 import { getPaymentSettings } from "@/lib/payments/settings"
 import { isMethodEnabledForMarket } from "@/lib/payments/settings-types"
+import {
+  createManualTransferRequest,
+  getManualTransferSettings,
+} from "@/lib/payments/manual-transfers"
+import {
+  getEnabledManualTransferMethods,
+  MANUAL_METHOD_ADMIN_LABELS,
+  type ManualTransferMethod,
+} from "@/lib/payments/manual-transfers-types"
+import { COMPANY } from "@/lib/company"
 import { POLICIES } from "@/lib/policies"
 import { notifyTelegramNewOrder } from "@/lib/telegram"
 
@@ -45,7 +55,19 @@ export type PlaceOrderInput = {
   state?: string
   country: string
   accepted: boolean
-  paymentProvider?: "authorizenet" | "square" | "zen" | "ngenius" | "shopify" | "paypal" | "stripe" | "sepa"
+  paymentProvider?:
+    | "authorizenet"
+    | "square"
+    | "zen"
+    | "ngenius"
+    | "shopify"
+    | "paypal"
+    | "stripe"
+    | "sepa"
+    | "manual_ach"
+    | "manual_zelle"
+    | "manual_wire"
+  manualTransferNote?: string
 }
 
 export type PlaceOrderResult =
@@ -116,8 +138,32 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResu
   const totalCents = Math.max(0, subtotalCents - discountCents) + shippingCents
   const orderNumber = newOrderNumber(store.market)
 
-  const paymentSettings = await getPaymentSettings()
+  const [paymentSettings, manualTransferSettings] = await Promise.all([
+    getPaymentSettings(),
+    getManualTransferSettings(),
+  ])
+  const requestedManualMethod: ManualTransferMethod | null =
+    input.paymentProvider === "manual_ach"
+      ? "ach"
+      : input.paymentProvider === "manual_zelle"
+        ? "zelle"
+        : input.paymentProvider === "manual_wire"
+          ? "wire"
+          : null
+  const enabledManualMethods = getEnabledManualTransferMethods(
+    manualTransferSettings,
+    store.market,
+  )
+  const manualMethod: ManualTransferMethod | null =
+    requestedManualMethod && enabledManualMethods.includes(requestedManualMethod)
+      ? requestedManualMethod
+      : null
+  if (requestedManualMethod && !manualMethod) {
+    return { ok: false }
+  }
+
   const isSepa =
+    !manualMethod &&
     isMethodEnabledForMarket(paymentSettings, "sepa", store.market) &&
     input.paymentProvider === "sepa"
 
@@ -143,35 +189,59 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResu
     notes: buildOrderNotes([
       discountCents > 0 ? "member_discount_7pct" : null,
       isSepa ? SEPA_NOTE_TAG : null,
+      manualMethod ? `manual_transfer:${manualMethod}` : null,
     ]),
   })
   await db.insert(orderItems).values(items)
 
+  if (manualMethod) {
+    await createManualTransferRequest({
+      orderId,
+      orderNumber,
+      market: store.market,
+      lang: store.lang,
+      userId: user?.id ?? null,
+      customerName: `${fields.firstName} ${fields.lastName}`,
+      customerEmail: email,
+      customerPhone: fields.phone,
+      method: manualMethod,
+      amountCents: totalCents,
+      currency: MARKETS[store.market].currency,
+      customerNote: text(input.manualTransferNote, 500) || null,
+    })
+  }
+
   const isPayPal =
+    !manualMethod &&
     isMethodEnabledForMarket(paymentSettings, "paypal", store.market) &&
     input.paymentProvider === "paypal"
   const isAuthorizeNet =
+    !manualMethod &&
     isMethodEnabledForMarket(paymentSettings, "authorizenet", store.market) &&
     isAuthorizeNetConfigured() &&
     !isSepa &&
     !isPayPal &&
     input.paymentProvider === "authorizenet"
   const isNgenius =
+    !manualMethod &&
     isMethodEnabledForMarket(paymentSettings, "ngenius", store.market) &&
     !isSepa &&
     !isAuthorizeNet &&
     (input.paymentProvider === "ngenius" || input.paymentProvider === undefined)
   const isSquare =
+    !manualMethod &&
     isMethodEnabledForMarket(paymentSettings, "square", store.market) &&
     !isPayPal &&
     !isAuthorizeNet &&
     input.paymentProvider === "square"
   const isZen =
+    !manualMethod &&
     isMethodEnabledForMarket(paymentSettings, "zen", store.market) &&
     !isPayPal &&
     !isAuthorizeNet &&
     input.paymentProvider === "zen"
   const isShopify =
+    !manualMethod &&
     isMethodEnabledForMarket(paymentSettings, "shopify", store.market) &&
     !isPayPal &&
     !isAuthorizeNet &&
@@ -216,14 +286,24 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResu
     sendStoreInboxMail({
       customerName: `${fields.firstName} ${fields.lastName}`,
       customerEmail: email,
-      subject: `[Новый заказ] ${orderNumber} — ${formattedTotal} (${store.market.toUpperCase()})`,
+      subject: manualMethod
+        ? `[Заявка на реквизиты · ${MANUAL_METHOD_ADMIN_LABELS[manualMethod]}] ${orderNumber} — ${formattedTotal} (${store.market.toUpperCase()})`
+        : `[Новый заказ] ${orderNumber} — ${formattedTotal} (${store.market.toUpperCase()})`,
       paragraphs: [
-        `Оформлен новый заказ ${orderNumber} на сумму ${formattedTotal}.`,
+        manualMethod
+          ? `Покупатель запросил реквизиты для оплаты (${MANUAL_METHOD_ADMIN_LABELS[manualMethod]}) по заказу ${orderNumber} на сумму ${formattedTotal}.`
+          : `Оформлен новый заказ ${orderNumber} на сумму ${formattedTotal}.`,
         `Покупатель: ${fields.firstName} ${fields.lastName} <${email}>`,
         `Телефон: ${fields.phone}`,
         `Адрес доставки: ${[fields.address, `${fields.postal} ${fields.city}`, fields.state || null, fields.country].filter(Boolean).join(", ")}`,
+        ...(manualMethod && text(input.manualTransferNote, 500)
+          ? [`Комментарий покупателя: ${text(input.manualTransferNote, 500)}`]
+          : []),
         `Состав заказа:\n${items.map((i) => `• ${i.quantity} × ${i.productName} (${formatPrice(i.lineTotalCents, store.market, meta.intlLocale)})`).join("\n")}`,
       ],
+      ...(manualMethod
+        ? { cta: { label: "Выдать реквизиты в админке", href: `${COMPANY.url}/admin/transfers` } }
+        : {}),
     }),
     notifyTelegramNewOrder({
       orderNumber,
@@ -247,22 +327,26 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResu
         quantity: i.quantity,
         lineTotalCents: i.lineTotalCents,
       })),
-      paymentMethod: isSepa
-        ? "SEPA Bank Transfer"
-        : isPayPal
-          ? "PayPal Checkout"
-          : authorizeNetForwardUrl
-            ? "Card (Authorize.net)"
-            : squareSession.ok
-              ? "Square Checkout"
-              : zenSession.ok
-                ? "Card (Zen Payments)"
-                : ngeniusSession.ok
-                  ? "Card (N-Genius)"
-                  : shopifySession.ok
-                    ? "Shopify Checkout"
-                    : "Ожидает оплаты",
-      paymentStatusLabel: isSepa
+      paymentMethod: manualMethod
+        ? `Заявка на реквизиты (${MANUAL_METHOD_ADMIN_LABELS[manualMethod]})`
+        : isSepa
+          ? "SEPA Bank Transfer"
+          : isPayPal
+            ? "PayPal Checkout"
+            : authorizeNetForwardUrl
+              ? "Card (Authorize.net)"
+              : squareSession.ok
+                ? "Square Checkout"
+                : zenSession.ok
+                  ? "Card (Zen Payments)"
+                  : ngeniusSession.ok
+                    ? "Card (N-Genius)"
+                    : shopifySession.ok
+                      ? "Shopify Checkout"
+                      : "Ожидает оплаты",
+      paymentStatusLabel: manualMethod
+        ? `Ожидает выдачи реквизитов (${MANUAL_METHOD_ADMIN_LABELS[manualMethod]})`
+        : isSepa
         ? "Ожидает банковского перевода (SEPA)"
         : isPayPal
           ? "Открыто окно оплаты (PayPal)"
