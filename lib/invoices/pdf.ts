@@ -1,6 +1,8 @@
 import "server-only"
 
 import { readFile } from "node:fs/promises"
+import path from "node:path"
+import { fileURLToPath } from "node:url"
 import fontkit from "@pdf-lib/fontkit"
 import { PDFDocument, rgb, type PDFFont, type PDFPage } from "pdf-lib"
 import { COMPANY, EU_REPRESENTATIVE, companyAddressLine, euRepresentativeAddress } from "@/lib/company"
@@ -147,11 +149,25 @@ function wrap(text: string, font: PDFFont, size: number, maxWidth: number) {
   return lines.length > 0 ? lines : [""]
 }
 
+async function readBundledFont(filename: string) {
+  const fromModule = fileURLToPath(new URL(`./fonts/${filename}`, import.meta.url))
+  const fromProject = path.join(process.cwd(), "lib", "invoices", "fonts", filename)
+  let lastError: unknown
+  for (const candidate of [fromModule, fromProject]) {
+    try {
+      return await readFile(candidate)
+    } catch (error) {
+      lastError = error
+    }
+  }
+  throw lastError instanceof Error ? lastError : new Error(`Invoice font not found: ${filename}`)
+}
+
 async function loadFonts(pdf: PDFDocument) {
   if (!regularBytes || !boldBytes) {
     ;[regularBytes, boldBytes] = await Promise.all([
-      readFile(new URL("./fonts/NotoSans-Regular.ttf", import.meta.url)),
-      readFile(new URL("./fonts/NotoSans-Bold.ttf", import.meta.url)),
+      readBundledFont("NotoSans-Regular.ttf"),
+      readBundledFont("NotoSans-Bold.ttf"),
     ])
   }
   pdf.registerFontkit(fontkit)

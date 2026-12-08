@@ -5,6 +5,7 @@ import { requireAdmin } from "@/lib/admin-auth"
 import {
   createManualTransferRequisite,
   deleteManualTransferRequisite,
+  getManualTransferRequestByOrderNumber,
   getPendingManualTransferCount,
   markManualTransferReportedByCustomer,
   sendManualTransferDetails,
@@ -175,6 +176,17 @@ export async function updateTransferRequestAction(input: {
       error: err instanceof Error ? err.message : "Не удалось обновить заявку",
     }
   }
+}
+
+export async function refreshManualTransferRequestAction(
+  orderNumber: string,
+): Promise<ManualActionResult<ManualTransferRequestDTO>> {
+  if (!orderNumber || typeof orderNumber !== "string" || orderNumber.length > 40) {
+    return { ok: false, error: "Invalid order number" }
+  }
+  const request = await getManualTransferRequestByOrderNumber(orderNumber)
+  if (!request) return { ok: false, error: "Transfer request not found" }
+  return { ok: true, data: request }
 }
 
 // Public customer action (scoped by orderNumber + only allowed when status === 'details_sent')

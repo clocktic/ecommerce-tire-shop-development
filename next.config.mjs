@@ -1,5 +1,8 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  outputFileTracingIncludes: {
+    "/**/*": ["./lib/invoices/fonts/**/*"],
+  },
   images: {
     unoptimized: true,
     qualities: [75, 90, 95],
