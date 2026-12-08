@@ -174,6 +174,13 @@ export function SettingsPanel({
             disabled={isPending}
             onChange={(v) => save({ ...draft, wireEnabled: v })}
           />
+          <SwitchRow
+            title="Payment Link"
+            description="Покупатель запрашивает ссылку на оплату. Вы вставляете её в заявке — клиент получает письмо и видит ссылку в личном кабинете."
+            checked={draft.paymentLinkEnabled}
+            disabled={isPending}
+            onChange={(v) => save({ ...draft, paymentLinkEnabled: v })}
+          />
         </div>
 
         <div className="flex flex-col gap-3 border-t border-border pt-4">

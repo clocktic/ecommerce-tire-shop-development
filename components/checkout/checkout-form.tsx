@@ -154,7 +154,8 @@ export function CheckoutForm({
             paymentProvider:
               paymentChoice === "manual_ach" ||
               paymentChoice === "manual_zelle" ||
-              paymentChoice === "manual_wire"
+              paymentChoice === "manual_wire" ||
+              paymentChoice === "manual_payment_link"
                 ? paymentChoice
                 : market === "eu" && paymentChoice === "sepa"
                   ? "sepa"
@@ -168,7 +169,8 @@ export function CheckoutForm({
             manualTransferNote:
               paymentChoice === "manual_ach" ||
               paymentChoice === "manual_zelle" ||
-              paymentChoice === "manual_wire"
+              paymentChoice === "manual_wire" ||
+              paymentChoice === "manual_payment_link"
                 ? manualTransferNote
                 : undefined,
           })
@@ -181,7 +183,8 @@ export function CheckoutForm({
           const orderPath =
             paymentChoice === "manual_ach" ||
             paymentChoice === "manual_zelle" ||
-            paymentChoice === "manual_wire"
+            paymentChoice === "manual_wire" ||
+            paymentChoice === "manual_payment_link"
               ? `/order/${result.orderNumber}?method=${paymentChoice}`
               : market === "eu" && paymentChoice === "sepa"
                 ? `/order/${result.orderNumber}?method=sepa`
@@ -338,7 +341,7 @@ export function CheckoutForm({
                     Step 2
                   </span>
                   <span className="font-medium leading-tight text-foreground">
-                    Get bank details
+                    {method === "payment_link" ? "Get payment link" : "Get bank details"}
                   </span>
                 </li>
                 <li className="flex flex-col gap-0.5 border-l border-border/70 pl-2">
@@ -374,7 +377,9 @@ export function CheckoutForm({
                 {pending ? x.checkout.placing : manualCopy.methods[method].cta}
               </PayButton>
               <p className="text-center font-mono text-[10px] tracking-tight text-muted-foreground">
-                Verified bank-to-bank settlement · Inventory reserved while details are issued
+                {method === "payment_link"
+                  ? "Secure payment link by email and in your Account · Inventory reserved"
+                  : "Verified bank-to-bank settlement · Inventory reserved while details are issued"}
               </p>
             </div>
           )}

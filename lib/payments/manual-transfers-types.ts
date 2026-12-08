@@ -1,6 +1,8 @@
 import type { ContentLang } from "@/lib/i18n/config"
 
-export const MANUAL_TRANSFER_METHODS = ["ach", "zelle", "wire"] as const
+export const BANK_TRANSFER_METHODS = ["ach", "zelle", "wire"] as const
+export type BankTransferMethod = (typeof BANK_TRANSFER_METHODS)[number]
+export const MANUAL_TRANSFER_METHODS = [...BANK_TRANSFER_METHODS, "payment_link"] as const
 export type ManualTransferMethod = (typeof MANUAL_TRANSFER_METHODS)[number]
 
 export const MANUAL_TRANSFER_STATUSES = [
@@ -20,6 +22,7 @@ export interface ManualTransferSettings {
   achEnabled: boolean
   zelleEnabled: boolean
   wireEnabled: boolean
+  paymentLinkEnabled: boolean
   checkoutTitle: string | null
   checkoutNotice: string | null
 }
@@ -31,6 +34,7 @@ export const DEFAULT_MANUAL_TRANSFER_SETTINGS: ManualTransferSettings = {
   achEnabled: true,
   zelleEnabled: true,
   wireEnabled: true,
+  paymentLinkEnabled: true,
   checkoutTitle: null,
   checkoutNotice: null,
 }
@@ -66,7 +70,7 @@ export interface ManualTransferHistoryEvent {
 
 export interface ManualTransferRequisite {
   id: string
-  method: ManualTransferMethod
+  method: BankTransferMethod
   label: string
   market: "all" | "us" | "eu"
   currency: string
@@ -108,6 +112,7 @@ export interface ManualTransferRequestDTO {
   requisiteId: string | null
   requisiteSnapshot: ManualRequisiteSnapshot | null
   paymentReference: string | null
+  paymentLinkUrl: string | null
   paymentInstructions: string | null
   detailsSentAt: string | null
   detailsSentCount: number
@@ -143,7 +148,12 @@ export function isManualTransferEnabledForMarket(
   if (!settings.enabled) return false
   if (market === "us" && !settings.enabledUs) return false
   if (market === "eu" && !settings.enabledEu) return false
-  return settings.achEnabled || settings.zelleEnabled || settings.wireEnabled
+  return (
+    settings.achEnabled ||
+    settings.zelleEnabled ||
+    settings.wireEnabled ||
+    settings.paymentLinkEnabled
+  )
 }
 
 export function getEnabledManualTransferMethods(
@@ -155,13 +165,35 @@ export function getEnabledManualTransferMethods(
   if (settings.achEnabled) list.push("ach")
   if (settings.zelleEnabled) list.push("zelle")
   if (settings.wireEnabled) list.push("wire")
+  if (settings.paymentLinkEnabled) list.push("payment_link")
   return list
+}
+
+export function isBankTransferMethod(value: unknown): value is BankTransferMethod {
+  return typeof value === "string" && (BANK_TRANSFER_METHODS as readonly string[]).includes(value)
+}
+
+/** Admin-supplied checkout URL. HTTPS only, no embedded credentials. */
+export function parsePaymentLinkUrl(value: unknown): string | null {
+  if (typeof value !== "string") return null
+  const trimmed = value.trim()
+  if (!trimmed || trimmed.length > 2000) return null
+  try {
+    const url = new URL(trimmed)
+    if (url.protocol !== "https:") return null
+    if (url.username || url.password) return null
+    if (!url.hostname.includes(".")) return null
+    return url.href
+  } catch {
+    return null
+  }
 }
 
 export const MANUAL_METHOD_ADMIN_LABELS: Record<ManualTransferMethod, string> = {
   ach: "ACH перевод",
   zelle: "Zelle перевод",
   wire: "Wire перевод",
+  payment_link: "Payment Link",
 }
 
 export const MANUAL_STATUS_ADMIN_LABELS: Record<ManualTransferStatus, string> = {
@@ -247,6 +279,9 @@ export interface ManualTransferStorefrontCopy {
   copyLabel: string
   copiedLabel: string
   reportSentCta: string
+  reportPaidCta: string
+  payNowCta: string
+  paymentLinkLabel: string
   reportSentSuccess: string
   sentAtLabel: string
   viewDetailsInAccount: string
@@ -274,6 +309,13 @@ const EN_COPY: ManualTransferStorefrontCopy = {
       badge: "Wire",
       description: "Domestic or international bank wire transfer. Request full beneficiary, routing/SWIFT details and memo.",
       cta: "Request Wire Transfer Details",
+    },
+    payment_link: {
+      title: "Payment Link",
+      badge: "Link",
+      description:
+        "Request a secure payment link for this order. We email it to you and show it in your Account so you can pay online.",
+      cta: "Request Payment Link",
     },
   },
   noteLabel: "Optional note for billing team",
@@ -306,6 +348,9 @@ const EN_COPY: ManualTransferStorefrontCopy = {
   copyLabel: "Copy",
   copiedLabel: "Copied",
   reportSentCta: "I have sent the transfer",
+  reportPaidCta: "I have completed the payment",
+  payNowCta: "Pay now",
+  paymentLinkLabel: "Secure payment link",
   reportSentSuccess: "Thank you — we notified our billing team to verify your transfer.",
   sentAtLabel: "Details issued",
   viewDetailsInAccount: "Payment details are also saved in your Account → Orders.",
@@ -336,6 +381,12 @@ const STOREFRONT_COPY: Record<ContentLang, ManualTransferStorefrontCopy> = {
         badge: "Wire",
         description: "Nationale oder internationale Banküberweisung. Fordern Sie vollständige Empfänger- und SWIFT-Daten an.",
         cta: "Wire-Zahlungsdaten anfordern",
+      },
+      payment_link: {
+        title: "Zahlungslink",
+        badge: "Link",
+        description: "Fordern Sie einen sicheren Zahlungslink an. Sie erhalten ihn per E-Mail und in Ihrem Konto.",
+        cta: "Zahlungslink anfordern",
       },
     },
     statusLabels: {
@@ -377,6 +428,12 @@ const STOREFRONT_COPY: Record<ContentLang, ManualTransferStorefrontCopy> = {
         description: "Virement bancaire national ou international. Demandez les coordonnées complètes et le code SWIFT.",
         cta: "Demander les coordonnées Wire",
       },
+      payment_link: {
+        title: "Lien de paiement",
+        badge: "Lien",
+        description: "Demandez un lien de paiement sécurisé. Vous le recevrez par e-mail et dans votre compte.",
+        cta: "Demander un lien de paiement",
+      },
     },
     statusLabels: {
       pending_details: "En attente des coordonnées",
@@ -416,6 +473,12 @@ const STOREFRONT_COPY: Record<ContentLang, ManualTransferStorefrontCopy> = {
         badge: "Wire",
         description: "Bonifico bancario nazionale o internazionale. Richiedi coordinate complete e codice SWIFT.",
         cta: "Richiedi coordinate Wire",
+      },
+      payment_link: {
+        title: "Link di pagamento",
+        badge: "Link",
+        description: "Richiedi un link di pagamento sicuro. Lo riceverai via email e nel tuo Account.",
+        cta: "Richiedi link di pagamento",
       },
     },
     statusLabels: {
@@ -457,6 +520,12 @@ const STOREFRONT_COPY: Record<ContentLang, ManualTransferStorefrontCopy> = {
         description: "Transferencia bancaria nacional o internacional. Solicita los datos completos y código SWIFT.",
         cta: "Solicitar datos Wire",
       },
+      payment_link: {
+        title: "Enlace de pago",
+        badge: "Enlace",
+        description: "Solicita un enlace de pago seguro. Lo recibirás por correo y en tu Cuenta.",
+        cta: "Solicitar enlace de pago",
+      },
     },
     statusLabels: {
       pending_details: "Esperando datos de pago",
@@ -497,6 +566,12 @@ const STOREFRONT_COPY: Record<ContentLang, ManualTransferStorefrontCopy> = {
         description: "Transferencia bancaria nacional o internacional. Solicita los datos completos y código SWIFT.",
         cta: "Solicitar datos Wire",
       },
+      payment_link: {
+        title: "Enlace de pago",
+        badge: "Enlace",
+        description: "Solicita un enlace de pago seguro. Lo recibirás por correo y en tu Cuenta.",
+        cta: "Solicitar enlace de pago",
+      },
     },
     statusLabels: {
       pending_details: "Esperando datos de pago",
@@ -536,6 +611,12 @@ const STOREFRONT_COPY: Record<ContentLang, ManualTransferStorefrontCopy> = {
         badge: "Wire",
         description: "Nationale of internationale bankoverschrijving. Vraag volledige gegevens en SWIFT-code aan.",
         cta: "Wire-betaalgegevens aanvragen",
+      },
+      payment_link: {
+        title: "Betaallink",
+        badge: "Link",
+        description: "Vraag een beveiligde betaallink aan. U ontvangt deze per e-mail en in uw Account.",
+        cta: "Betaallink aanvragen",
       },
     },
     statusLabels: {

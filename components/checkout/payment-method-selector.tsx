@@ -38,6 +38,7 @@ export type PaymentChoice =
   | "manual_ach"
   | "manual_zelle"
   | "manual_wire"
+  | "manual_payment_link"
 
 export const SHOPIFY_CHECKOUT_ENABLED = false
 export const SQUARE_CHECKOUT_ENABLED = false
@@ -284,13 +285,16 @@ export function PaymentMethodSelector({
   const showManualAch = enabledManualMethods.includes("ach")
   const showManualZelle = enabledManualMethods.includes("zelle")
   const showManualWire = enabledManualMethods.includes("wire")
+  const showManualPaymentLink = enabledManualMethods.includes("payment_link")
   const firstManualChoice: PaymentChoice | null = showManualAch
     ? "manual_ach"
     : showManualZelle
       ? "manual_zelle"
       : showManualWire
         ? "manual_wire"
-        : null
+        : showManualPaymentLink
+          ? "manual_payment_link"
+          : null
   const showAuthorizeNet =
     isMethodEnabledForMarket(effectiveSettings, "authorizenet", market) &&
     Boolean(authorizenetAction)
@@ -350,7 +354,9 @@ export function PaymentMethodSelector({
                       ? fallbackChoice
                       : rawChoice === "manual_wire" && !showManualWire
                         ? fallbackChoice
-                        : rawChoice
+                        : rawChoice === "manual_payment_link" && !showManualPaymentLink
+                          ? fallbackChoice
+                          : rawChoice
   const setChoice = (next: PaymentChoice) => {
     setInternalChoice(next)
     onChoiceChange?.(next)
@@ -871,7 +877,9 @@ export function PaymentMethodSelector({
                       <p className="text-xs leading-relaxed text-muted-foreground">
                         {info.description}
                       </p>
-                      <SupportedBanksStrip method={method} className="pt-0.5" />
+                      {method !== "payment_link" && (
+                        <SupportedBanksStrip method={method} className="pt-0.5" />
+                      )}
                     </div>
                   </button>
 

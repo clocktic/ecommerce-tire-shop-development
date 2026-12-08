@@ -67,6 +67,7 @@ export type PlaceOrderInput = {
     | "manual_ach"
     | "manual_zelle"
     | "manual_wire"
+    | "manual_payment_link"
   manualTransferNote?: string
 }
 
@@ -149,7 +150,9 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResu
         ? "zelle"
         : input.paymentProvider === "manual_wire"
           ? "wire"
-          : null
+          : input.paymentProvider === "manual_payment_link"
+            ? "payment_link"
+            : null
   const enabledManualMethods = getEnabledManualTransferMethods(
     manualTransferSettings,
     store.market,

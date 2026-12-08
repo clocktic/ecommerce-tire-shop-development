@@ -17,6 +17,7 @@ import {
   XCircle,
 } from "lucide-react"
 import {
+  sendPaymentLinkAction,
   sendTransferDetailsAction,
   updateTransferRequestAction,
 } from "@/lib/actions/manual-transfers"
@@ -58,6 +59,8 @@ function methodBadgeClass(method: ManualTransferMethod): string {
       return "bg-[#6D1ED4]/15 text-[#6D1ED4] dark:text-purple-400"
     case "wire":
       return "bg-secondary text-secondary-foreground"
+    case "payment_link":
+      return "bg-[#0F6E56]/15 text-[#0F6E56] dark:text-emerald-400"
   }
 }
 
@@ -108,7 +111,8 @@ export function RequestsWorkbench({
         r.orderNumber.toLowerCase().includes(q) ||
         r.customerEmail.toLowerCase().includes(q) ||
         r.customerName.toLowerCase().includes(q) ||
-        (r.paymentReference?.toLowerCase().includes(q) ?? false)
+        (r.paymentReference?.toLowerCase().includes(q) ?? false) ||
+        (r.paymentLinkUrl?.toLowerCase().includes(q) ?? false)
       )
     })
   }, [requests, search, statusFilter, methodFilter, marketFilter])
@@ -122,6 +126,7 @@ export function RequestsWorkbench({
   const [issueMethod, setIssueMethod] = useState<ManualTransferMethod>(selected?.method ?? "ach")
   const [selectedRequisiteId, setSelectedRequisiteId] = useState<string>("")
   const [paymentReference, setPaymentReference] = useState<string>("")
+  const [paymentLinkUrl, setPaymentLinkUrl] = useState<string>("")
   const [paymentInstructions, setPaymentInstructions] = useState<string>("")
   const [adminNotes, setAdminNotes] = useState<string>("")
   const [syncOrderOnPaid, setSyncOrderOnPaid] = useState<boolean>(true)
@@ -155,6 +160,7 @@ export function RequestsWorkbench({
     if (!selected) return
     setIssueMethod(selected.method)
     setAdminNotes(selected.adminNotes ?? "")
+    setPaymentLinkUrl(selected.paymentLinkUrl ?? "")
     setNotice(null)
 
     const matchingReqs = requisites.filter(
@@ -237,6 +243,34 @@ export function RequestsWorkbench({
       setNotice({
         kind: "ok",
         text: res.message ?? "Реквизиты отправлены клиенту",
+      })
+    })
+  }
+
+  const handleSendPaymentLink = () => {
+    if (!selected || !paymentLinkUrl.trim()) return
+    setNotice(null)
+    startTransition(async () => {
+      const res = await sendPaymentLinkAction({
+        requestId: selected.id,
+        paymentLinkUrl,
+        paymentInstructions,
+        adminNotes,
+      })
+      if (!res.ok) {
+        setNotice({ kind: "err", text: res.error })
+        return
+      }
+      if (res.data?.request) {
+        onRequestUpdated({
+          ...selected,
+          ...res.data.request,
+        })
+        setPaymentLinkUrl(res.data.request.paymentLinkUrl ?? paymentLinkUrl)
+      }
+      setNotice({
+        kind: "ok",
+        text: res.message ?? "Payment Link отправлен клиенту",
       })
     })
   }
@@ -576,8 +610,64 @@ export function RequestsWorkbench({
                   ))}
                 </div>
 
-                {/* Requisite picker */}
-                {availableRequisites.length === 0 ? (
+                {issueMethod === "payment_link" ? (
+                  <>
+                    <div className="flex flex-col gap-1">
+                      <label
+                        htmlFor="payment-link-url"
+                        className="text-xs font-semibold text-muted-foreground"
+                      >
+                        Payment Link (HTTPS)
+                      </label>
+                      <input
+                        id="payment-link-url"
+                        type="url"
+                        inputMode="url"
+                        value={paymentLinkUrl}
+                        onChange={(e) => setPaymentLinkUrl(e.target.value)}
+                        placeholder="https://"
+                        className="h-10 w-full rounded-md border border-border bg-background px-3 font-mono text-sm"
+                      />
+                      <p className="text-xs leading-relaxed text-muted-foreground">
+                        Ссылка уйдёт покупателю на почту и появится в личном кабинете. Заказ не
+                        станет оплаченным, пока вы сами не подтвердите оплату.
+                      </p>
+                    </div>
+                    <div className="flex flex-col gap-1">
+                      <label
+                        htmlFor="payment-link-instr"
+                        className="text-xs font-semibold text-muted-foreground"
+                      >
+                        Комментарий для покупателя (письмо и личный кабинет)
+                      </label>
+                      <textarea
+                        id="payment-link-instr"
+                        rows={3}
+                        value={paymentInstructions}
+                        onChange={(e) => setPaymentInstructions(e.target.value)}
+                        placeholder="Например: оплатите точную сумму по ссылке. После оплаты мы подтвердим заказ."
+                        className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm leading-relaxed"
+                      />
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2 pt-1">
+                      <button
+                        type="button"
+                        disabled={isPending || !paymentLinkUrl.trim()}
+                        onClick={handleSendPaymentLink}
+                        className="inline-flex h-10 items-center justify-center gap-2 rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50"
+                      >
+                        {isPending ? (
+                          <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+                        ) : (
+                          <Send className="size-4" aria-hidden="true" />
+                        )}
+                        {selected.detailsSentCount > 0
+                          ? "Обновить Payment Link (Email + ЛК)"
+                          : "Отправить Payment Link (Email + ЛК)"}
+                      </button>
+                    </div>
+                  </>
+                ) : availableRequisites.length === 0 ? (
                   <div className="flex flex-col items-start gap-2 rounded-lg border border-dashed border-amber-500/50 bg-amber-500/10 p-3 text-sm">
                     <p className="font-medium text-foreground">
                       Нет активных реквизитов для метода «{MANUAL_METHOD_ADMIN_LABELS[issueMethod]}».
