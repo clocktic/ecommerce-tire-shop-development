@@ -1,7 +1,7 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   outputFileTracingIncludes: {
-    "/**/*": ["./lib/invoices/fonts/**/*"],
+    "/**/*": ["./lib/invoices/fonts/**/*", "./public/apple-icon.png"],
   },
   images: {
     unoptimized: true,
