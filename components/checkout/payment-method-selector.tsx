@@ -10,9 +10,34 @@ import {
   isMethodEnabledForMarket,
   type PaymentMethodSettings,
 } from "@/lib/payments/settings-types"
+import {
+  DEFAULT_MANUAL_TRANSFER_SETTINGS,
+  getEnabledManualTransferMethods,
+  getManualTransferCopy,
+  type ManualTransferMethod,
+  type ManualTransferSettings,
+} from "@/lib/payments/manual-transfers-types"
+import { Badge } from "@/components/ui/badge"
+import { Separator } from "@/components/ui/separator"
+import {
+  BrandLogoPill,
+  SupportedBanksStrip,
+  TRANSFER_METHOD_VISUALS,
+  TransferMethodIcon,
+} from "@/components/ui/transfer-method-icon"
 import { cn } from "@/lib/utils"
 
-export type PaymentChoice = "authorizenet" | "square" | "zen" | "ngenius" | "sepa" | "card" | "paypal"
+export type PaymentChoice =
+  | "authorizenet"
+  | "square"
+  | "zen"
+  | "ngenius"
+  | "sepa"
+  | "card"
+  | "paypal"
+  | "manual_ach"
+  | "manual_zelle"
+  | "manual_wire"
 
 export const SHOPIFY_CHECKOUT_ENABLED = false
 export const SQUARE_CHECKOUT_ENABLED = false
@@ -222,6 +247,7 @@ export function PaymentMethodSelector({
   lang = "en",
   market = "us",
   settings,
+  manualTransferSettings,
   choice: controlledChoice,
   defaultChoice: initialChoice,
   onChoiceChange,
@@ -232,10 +258,12 @@ export function PaymentMethodSelector({
   sepaAction,
   cardAction,
   paypalAction,
+  manualTransferAction,
 }: {
   lang?: string
   market?: Market
   settings?: PaymentMethodSettings
+  manualTransferSettings?: ManualTransferSettings
   choice?: PaymentChoice
   defaultChoice?: PaymentChoice
   onChoiceChange?: (choice: PaymentChoice) => void
@@ -246,8 +274,23 @@ export function PaymentMethodSelector({
   sepaAction?: React.ReactNode
   cardAction: React.ReactNode
   paypalAction: React.ReactNode
+  manualTransferAction?: (method: ManualTransferMethod) => React.ReactNode
 }) {
   const effectiveSettings = settings ?? DEFAULT_PAYMENT_SETTINGS
+  const effectiveManual = manualTransferSettings ?? DEFAULT_MANUAL_TRANSFER_SETTINGS
+  const enabledManualMethods = manualTransferAction
+    ? getEnabledManualTransferMethods(effectiveManual, market)
+    : []
+  const showManualAch = enabledManualMethods.includes("ach")
+  const showManualZelle = enabledManualMethods.includes("zelle")
+  const showManualWire = enabledManualMethods.includes("wire")
+  const firstManualChoice: PaymentChoice | null = showManualAch
+    ? "manual_ach"
+    : showManualZelle
+      ? "manual_zelle"
+      : showManualWire
+        ? "manual_wire"
+        : null
   const showAuthorizeNet =
     isMethodEnabledForMarket(effectiveSettings, "authorizenet", market) &&
     Boolean(authorizenetAction)
@@ -283,7 +326,7 @@ export function PaymentMethodSelector({
                     ? "card"
                     : showSepa
                       ? "sepa"
-                      : "paypal"
+                      : firstManualChoice ?? "paypal"
   const [internalChoice, setInternalChoice] = useState<PaymentChoice>(initialChoice ?? fallbackChoice)
   const rawChoice = controlledChoice ?? internalChoice
   const choice: PaymentChoice =
@@ -300,14 +343,21 @@ export function PaymentMethodSelector({
               : rawChoice === "card" && !showCard
                 ? fallbackChoice
                 : rawChoice === "paypal" && !showPayPal
-                ? fallbackChoice
-                : rawChoice
+                  ? fallbackChoice
+                  : rawChoice === "manual_ach" && !showManualAch
+                    ? fallbackChoice
+                    : rawChoice === "manual_zelle" && !showManualZelle
+                      ? fallbackChoice
+                      : rawChoice === "manual_wire" && !showManualWire
+                        ? fallbackChoice
+                        : rawChoice
   const setChoice = (next: PaymentChoice) => {
     setInternalChoice(next)
     onChoiceChange?.(next)
   }
   const c = getPaymentMethodCopy(lang)
   const sepaCopy = getSepaCopy(lang)
+  const manualCopy = getManualTransferCopy(lang)
 
   const cardBlock = showCard ? (
     <div
@@ -315,8 +365,8 @@ export function PaymentMethodSelector({
       className={cn(
         "rounded-lg border transition-colors",
         choice === "card"
-          ? "border-primary/80 bg-secondary/45 shadow-[0_0_0_1px_rgba(220,38,38,0.25)]"
-          : "border-border bg-secondary/20 hover:border-border/80",
+          ? "border-primary/80 bg-muted/70 shadow-[0_0_0_1px_rgba(220,38,38,0.25)]"
+          : "border-border bg-muted/35 hover:border-border/80",
       )}
     >
       <button
@@ -380,8 +430,8 @@ export function PaymentMethodSelector({
       className={cn(
         "rounded-lg border transition-colors",
         choice === "paypal"
-          ? "border-primary/80 bg-secondary/45 shadow-[0_0_0_1px_rgba(220,38,38,0.25)]"
-          : "border-border bg-secondary/20 hover:border-border/80",
+          ? "border-primary/80 bg-muted/70 shadow-[0_0_0_1px_rgba(220,38,38,0.25)]"
+          : "border-border bg-muted/35 hover:border-border/80",
       )}
     >
       <button
@@ -450,8 +500,8 @@ export function PaymentMethodSelector({
       className={cn(
         "rounded-lg border transition-colors",
         choice === "square"
-          ? "border-primary/80 bg-secondary/45 shadow-[0_0_0_1px_rgba(220,38,38,0.25)]"
-          : "border-border bg-secondary/20 hover:border-border/80",
+          ? "border-primary/80 bg-muted/70 shadow-[0_0_0_1px_rgba(220,38,38,0.25)]"
+          : "border-border bg-muted/35 hover:border-border/80",
       )}
     >
       <button
@@ -474,25 +524,13 @@ export function PaymentMethodSelector({
           <span className="text-sm font-semibold leading-snug text-foreground">
             {c.squareTitle}
           </span>
-          <div className="flex flex-wrap items-center gap-1">
-            <span className="rounded border border-border/80 bg-background/80 px-1.5 py-0.5 font-mono text-[10px] font-bold tracking-tight text-foreground">
-              VISA
-            </span>
-            <span className="rounded border border-border/80 bg-background/80 px-1.5 py-0.5 font-mono text-[10px] font-bold tracking-tight text-foreground">
-              MC
-            </span>
-            <span className="rounded border border-border/80 bg-background/80 px-1.5 py-0.5 font-mono text-[10px] font-bold tracking-tight text-foreground">
-              AMEX
-            </span>
-            <span className="rounded border border-border/80 bg-background/80 px-1.5 py-0.5 font-mono text-[10px] font-bold tracking-tight text-foreground">
-              Discover
-            </span>
-            <span className="rounded border border-border/80 bg-background/80 px-1.5 py-0.5 font-mono text-[10px] font-semibold tracking-tight text-foreground">
-              Apple Pay
-            </span>
-            <span className="rounded border border-border/80 bg-background/80 px-1.5 py-0.5 font-mono text-[10px] font-semibold tracking-tight text-foreground">
-              G Pay
-            </span>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <BrandLogoPill slug="visa" />
+            <BrandLogoPill slug="mastercard" />
+            <BrandLogoPill slug="american-express" />
+            <BrandLogoPill slug="discover" />
+            <BrandLogoPill slug="apple-pay" />
+            <BrandLogoPill slug="google-pay" />
             <span className="rounded bg-[#00D632] px-1.5 py-0.5 font-mono text-[10px] font-extrabold tracking-tight text-black">
               Cash App
             </span>
@@ -523,8 +561,8 @@ export function PaymentMethodSelector({
       className={cn(
         "rounded-lg border transition-colors",
         choice === "authorizenet"
-          ? "border-primary/80 bg-secondary/45 shadow-[0_0_0_1px_rgba(220,38,38,0.25)]"
-          : "border-border bg-secondary/20 hover:border-border/80",
+          ? "border-primary/80 bg-muted/70 shadow-[0_0_0_1px_rgba(220,38,38,0.25)]"
+          : "border-border bg-muted/35 hover:border-border/80",
       )}
     >
       <button
@@ -547,19 +585,11 @@ export function PaymentMethodSelector({
           <span className="text-sm font-semibold leading-snug text-foreground">
             {c.authorizenetTitle}
           </span>
-          <div className="flex flex-wrap items-center gap-1">
-            <span className="rounded border border-border/80 bg-background/80 px-1.5 py-0.5 font-mono text-[10px] font-bold tracking-tight text-foreground">
-              VISA
-            </span>
-            <span className="rounded border border-border/80 bg-background/80 px-1.5 py-0.5 font-mono text-[10px] font-bold tracking-tight text-foreground">
-              Mastercard
-            </span>
-            <span className="rounded border border-border/80 bg-background/80 px-1.5 py-0.5 font-mono text-[10px] font-bold tracking-tight text-foreground">
-              AMEX
-            </span>
-            <span className="rounded border border-border/80 bg-background/80 px-1.5 py-0.5 font-mono text-[10px] font-bold tracking-tight text-foreground">
-              Discover
-            </span>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <BrandLogoPill slug="visa" />
+            <BrandLogoPill slug="mastercard" />
+            <BrandLogoPill slug="american-express" />
+            <BrandLogoPill slug="discover" />
             <span className="rounded border border-border/80 bg-background/80 px-1.5 py-0.5 font-mono text-[10px] font-semibold tracking-tight text-muted-foreground">
               256-bit SSL
             </span>
@@ -594,8 +624,8 @@ export function PaymentMethodSelector({
             className={cn(
               "rounded-lg border transition-colors",
               choice === "zen"
-                ? "border-primary/80 bg-secondary/45 shadow-[0_0_0_1px_rgba(220,38,38,0.25)]"
-                : "border-border bg-secondary/20 hover:border-border/80",
+                ? "border-primary/80 bg-muted/70 shadow-[0_0_0_1px_rgba(220,38,38,0.25)]"
+                : "border-border bg-muted/35 hover:border-border/80",
             )}
           >
             <button
@@ -656,8 +686,8 @@ export function PaymentMethodSelector({
             className={cn(
               "rounded-lg border transition-colors",
               choice === "ngenius"
-                ? "border-primary/80 bg-secondary/45 shadow-[0_0_0_1px_rgba(220,38,38,0.25)]"
-                : "border-border bg-secondary/20 hover:border-border/80",
+                ? "border-primary/80 bg-muted/70 shadow-[0_0_0_1px_rgba(220,38,38,0.25)]"
+                : "border-border bg-muted/35 hover:border-border/80",
             )}
           >
             <button
@@ -710,8 +740,8 @@ export function PaymentMethodSelector({
             className={cn(
               "rounded-lg border transition-colors",
               choice === "sepa"
-                ? "border-primary/80 bg-secondary/45 shadow-[0_0_0_1px_rgba(220,38,38,0.25)]"
-                : "border-border bg-secondary/20 hover:border-border/80",
+                ? "border-primary/80 bg-muted/70 shadow-[0_0_0_1px_rgba(220,38,38,0.25)]"
+                : "border-border bg-muted/35 hover:border-border/80",
             )}
           >
             <button
@@ -758,6 +788,103 @@ export function PaymentMethodSelector({
         )}
         {!isUs && paypalBlock}
         {!isUs && cardBlock}
+        {enabledManualMethods.length > 0 && (
+          <div className="flex flex-col gap-2.5 pt-1">
+            {(showAuthorizeNet || showPayPal || showSquare || showZen || showNgenius || showCard || showSepa) && (
+              <div className="flex items-center gap-2.5 py-1">
+                <Separator className="flex-1" />
+                <span className="font-mono text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
+                  Bank &amp; Instant Transfers
+                </span>
+                <Separator className="flex-1" />
+              </div>
+            )}
+            {effectiveManual.checkoutNotice && (
+              <p className="rounded-md border border-border/80 bg-muted/40 px-3 py-2 text-xs leading-relaxed text-muted-foreground">
+                {effectiveManual.checkoutNotice}
+              </p>
+            )}
+            {enabledManualMethods.map((method) => {
+              const methodChoice = `manual_${method}` as PaymentChoice
+              const selected = choice === methodChoice
+              const info = manualCopy.methods[method]
+              const visual = TRANSFER_METHOD_VISUALS[method]
+              return (
+                <div
+                  key={methodChoice}
+                  className={cn(
+                    "overflow-hidden rounded-lg border transition-all",
+                    selected
+                      ? "border-primary/80 bg-muted/70 shadow-[0_0_0_1px_rgba(220,38,38,0.25)]"
+                      : "border-border bg-muted/35 hover:border-foreground/30 hover:bg-muted/50",
+                  )}
+                >
+                  <button
+                    type="button"
+                    onClick={() => setChoice(methodChoice)}
+                    className="flex w-full items-start gap-3 p-3.5 text-left"
+                  >
+                    <span
+                      className={cn(
+                        "mt-2.5 flex size-4 shrink-0 items-center justify-center rounded-full border transition-colors",
+                        selected
+                          ? "border-primary bg-primary text-primary-foreground"
+                          : "border-muted-foreground/50",
+                      )}
+                      aria-hidden="true"
+                    >
+                      {selected && <span className="size-1.5 rounded-full bg-white" />}
+                    </span>
+                    <TransferMethodIcon method={method} size="md" className="mt-0.5" />
+                    <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-sm font-semibold leading-snug text-foreground">
+                          {info.title}
+                        </span>
+                        <Badge
+                          variant="outline"
+                          className="border-emerald-500/40 bg-emerald-500/10 px-1.5 py-0 font-mono text-[10px] font-semibold text-emerald-700 dark:text-emerald-400"
+                        >
+                          {visual.feeLabel}
+                        </Badge>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <Badge
+                          variant="secondary"
+                          className={cn(
+                            "rounded px-1.5 py-0 font-mono text-[10px] font-bold tracking-tight",
+                            visual.accentPillClass,
+                          )}
+                        >
+                          {info.badge}
+                        </Badge>
+                        <Badge
+                          variant="outline"
+                          className="rounded bg-background/80 px-1.5 py-0 font-mono text-[10px] font-medium text-muted-foreground"
+                        >
+                          {visual.speedLabel}
+                        </Badge>
+                        <span className="font-mono text-[10px] text-muted-foreground">
+                          {visual.networkLabel}
+                        </span>
+                      </div>
+                      <p className="text-xs leading-relaxed text-muted-foreground">
+                        {info.description}
+                      </p>
+                      <SupportedBanksStrip method={method} className="pt-0.5" />
+                    </div>
+                  </button>
+
+                  {selected && manualTransferAction && (
+                    <div className="flex flex-col gap-3 border-t border-border/60 bg-background/60 px-3.5 pt-3.5 pb-3.5">
+                      {manualTransferAction(method)}
+                    </div>
+                  )}
+                </div>
+              )
+            })}
+          </div>
+        )}
       </div>
     </div>
   )

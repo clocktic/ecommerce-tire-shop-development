@@ -1,5 +1,9 @@
 import { boolean, integer, jsonb, pgTable, text, timestamp } from "drizzle-orm/pg-core"
 import type { Product } from "@/lib/catalog/types"
+import type {
+  ManualRequisiteSnapshot,
+  ManualTransferHistoryEvent,
+} from "@/lib/payments/manual-transfers-types"
 
 // Better Auth tables — camelCase columns are Better Auth's defaults.
 export const user = pgTable("user", {
@@ -196,7 +200,78 @@ export const paymentMethodSettings = pgTable("payment_method_settings", {
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 })
 
+export const manualTransferSettings = pgTable("manual_transfer_settings", {
+  id: text("id").primaryKey(),
+  enabled: boolean("enabled").notNull().default(false),
+  enabledUs: boolean("enabled_us").notNull().default(true),
+  enabledEu: boolean("enabled_eu").notNull().default(true),
+  achEnabled: boolean("ach_enabled").notNull().default(true),
+  zelleEnabled: boolean("zelle_enabled").notNull().default(true),
+  wireEnabled: boolean("wire_enabled").notNull().default(true),
+  checkoutTitle: text("checkout_title"),
+  checkoutNotice: text("checkout_notice"),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+})
+
+export const manualTransferRequisites = pgTable("manual_transfer_requisites", {
+  id: text("id").primaryKey(),
+  method: text("method").notNull(), // "ach" | "zelle" | "wire"
+  label: text("label").notNull(),
+  market: text("market").notNull().default("all"), // "all" | "us" | "eu"
+  currency: text("currency").notNull().default("USD"),
+  isActive: boolean("is_active").notNull().default(true),
+  isDefault: boolean("is_default").notNull().default(false),
+  recipientName: text("recipient_name"),
+  bankName: text("bank_name"),
+  routingNumber: text("routing_number"),
+  accountNumber: text("account_number"),
+  accountType: text("account_type"),
+  swiftBic: text("swift_bic"),
+  iban: text("iban"),
+  bankAddress: text("bank_address"),
+  zelleEmail: text("zelle_email"),
+  zellePhone: text("zelle_phone"),
+  memoTemplate: text("memo_template"),
+  instructions: text("instructions"),
+  internalNotes: text("internal_notes"),
+  usageCount: integer("usage_count").notNull().default(0),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+})
+
+export const manualTransferRequests = pgTable("manual_transfer_requests", {
+  id: text("id").primaryKey(),
+  orderId: text("order_id").notNull(),
+  orderNumber: text("order_number").notNull(),
+  market: text("market").notNull(),
+  lang: text("lang").notNull(),
+  userId: text("user_id"),
+  customerName: text("customer_name").notNull(),
+  customerEmail: text("customer_email").notNull(),
+  customerPhone: text("customer_phone"),
+  method: text("method").notNull(), // "ach" | "zelle" | "wire"
+  amountCents: integer("amount_cents").notNull(),
+  currency: text("currency").notNull(),
+  status: text("status").notNull().default("pending_details"),
+  customerNote: text("customer_note"),
+  requisiteId: text("requisite_id"),
+  requisiteSnapshot: jsonb("requisite_snapshot").$type<ManualRequisiteSnapshot | null>(),
+  paymentReference: text("payment_reference"),
+  paymentInstructions: text("payment_instructions"),
+  detailsSentAt: timestamp("details_sent_at"),
+  detailsSentCount: integer("details_sent_count").notNull().default(0),
+  customerReportedPaidAt: timestamp("customer_reported_paid_at"),
+  paidAt: timestamp("paid_at"),
+  adminNotes: text("admin_notes"),
+  history: jsonb("history").$type<ManualTransferHistoryEvent[]>().notNull().default([]),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+})
+
 export type PaymentMethodSettingsRow = typeof paymentMethodSettings.$inferSelect
+export type ManualTransferSettingsRow = typeof manualTransferSettings.$inferSelect
+export type ManualTransferRequisiteRow = typeof manualTransferRequisites.$inferSelect
+export type ManualTransferRequestRow = typeof manualTransferRequests.$inferSelect
 
 export type OrderRow = typeof orders.$inferSelect
 export type OrderItemRow = typeof orderItems.$inferSelect

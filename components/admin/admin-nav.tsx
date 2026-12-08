@@ -3,8 +3,9 @@
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import useSWR from "swr"
-import { Boxes, CreditCard, LayoutDashboard, Mail, Megaphone, MessageCircle, Package, Truck } from "lucide-react"
+import { Boxes, CreditCard, Landmark, LayoutDashboard, Mail, Megaphone, MessageCircle, Package, Truck } from "lucide-react"
 import { getUnreadChatCount } from "@/lib/actions/admin"
+import { getPendingTransfersBadgeCount } from "@/lib/actions/manual-transfers"
 import { cn } from "@/lib/utils"
 
 const LINKS = [
@@ -13,6 +14,7 @@ const LINKS = [
   { href: "/admin/shipments", label: "Доставка", icon: Truck },
   { href: "/admin/catalog", label: "Каталог", icon: Boxes },
   { href: "/admin/payments", label: "Оплата", icon: CreditCard },
+  { href: "/admin/transfers", label: "Переводы", icon: Landmark },
   { href: "/admin/google-ads", label: "Реклама", icon: Megaphone },
   { href: "/admin/messages", label: "Письма", icon: Mail },
   { href: "/admin/chat", label: "Чат", icon: MessageCircle },
@@ -21,10 +23,20 @@ const LINKS = [
 export function AdminNav({ placement }: { placement: "desktop" | "mobile" }) {
   const pathname = usePathname()
   const { data: unread = 0 } = useSWR("admin-unread-chats", () => getUnreadChatCount(), { refreshInterval: 5000 })
+  const { data: pendingTransfers = 0 } = useSWR(
+    "admin-pending-transfers",
+    () => getPendingTransfersBadgeCount(),
+    { refreshInterval: 10000 },
+  )
 
   const items = LINKS.map(({ href, label, icon: Icon, exact }) => {
     const active = exact ? pathname === href : pathname.startsWith(href)
-    const badge = href === "/admin/chat" && unread > 0 ? unread : null
+    const badge =
+      href === "/admin/chat" && unread > 0
+        ? unread
+        : href === "/admin/transfers" && pendingTransfers > 0
+          ? pendingTransfers
+          : null
     return { href, label, Icon, active, badge }
   })
 

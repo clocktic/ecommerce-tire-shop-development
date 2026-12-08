@@ -11,6 +11,17 @@ export type EmailTemplateId = (typeof EMAIL_TEMPLATE_IDS)[number]
 export type ServiceEmailTemplateId = Exclude<EmailTemplateId, "season" | "loyalty">
 
 type EmailItem = { productName: string; brandName?: string | null; quantity: number; lineTotalCents: number }
+export type EmailBankTransferDetails = {
+  methodLabel: string
+  amountFormatted: string
+  reference: string
+  fields: { label: string; value: string }[]
+  instructions?: string | null
+  noteTitle?: string
+  referenceTitle?: string
+  amountTitle?: string
+}
+
 export type EmailDetails = {
   orderNumber?: string
   trackingNumber?: string | null
@@ -21,6 +32,7 @@ export type EmailDetails = {
   shippingCents?: number
   discountCents?: number
   items?: EmailItem[]
+  bankTransfer?: EmailBankTransferDetails
 }
 export type EmailContent = {
   template?: EmailTemplateId
@@ -133,6 +145,34 @@ export function renderEmail(input: EmailContent, imageMode: "cid" | "data" = "ci
     rows += row(c.total, money(detail.totalCents), { total: true })
   }
   let extra = ""
+  if (detail.bankTransfer) {
+    const bt = detail.bankTransfer
+    const refTitle = bt.referenceTitle || "Required Payment Comment / Memo"
+    const amtTitle = bt.amountTitle || "Amount to Transfer"
+    const instrTitle = bt.noteTitle || "Payment Instructions"
+    const fieldRows = bt.fields
+      .map(
+        (f) =>
+          `<tr><td style="padding:8px 12px 8px 0;vertical-align:top;color:#4a5565;border-bottom:1px solid ${theme.border};font-size:13px">${e(f.label)}</td><td align="right" style="padding:8px 0;vertical-align:top;font-weight:700;color:#11171f;border-bottom:1px solid ${theme.border};font-size:13px;word-break:break-word;font-family:'Courier New',Courier,monospace">${e(f.value)}</td></tr>`,
+      )
+      .join("")
+    extra += `<div style="margin-bottom:14px"><div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:1.2px;color:${theme.accent};margin-bottom:6px">${e(bt.methodLabel)}</div>`
+    extra += `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 14px;background:#ffffff;border:1px solid ${theme.border};border-radius:6px"><tr><td style="padding:12px 14px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td style="font-size:12px;color:#4a5565;padding-bottom:6px">${e(amtTitle)}</td><td align="right" style="font-size:18px;font-weight:800;color:#11171f;padding-bottom:6px;font-family:'Courier New',Courier,monospace">${e(bt.amountFormatted)}</td></tr><tr><td colspan="2" style="padding-top:10px;border-top:1px solid ${theme.border}"><div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.8px;color:${theme.accent};margin-bottom:4px">${e(refTitle)}</div><div style="font-size:15px;font-weight:800;color:#11171f;background:#fff4e9;border:1px dashed #c64a08;border-radius:4px;padding:8px 10px;font-family:'Courier New',Courier,monospace;word-break:break-word">${e(bt.reference)}</div></td></tr></table></td></tr></table>`
+    if (fieldRows) {
+      extra += `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="font-size:13px;line-height:1.5;margin-bottom:12px">${fieldRows}</table>`
+    }
+    if (bt.instructions?.trim()) {
+      extra += `<div style="margin-top:12px;padding:12px 14px;background:#ffffff;border-left:3px solid ${theme.accent};border-radius:4px"><div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.8px;color:#4a5565;margin-bottom:6px">${e(instrTitle)}</div><div style="font-size:13px;line-height:1.6;color:#17212d;overflow-wrap:anywhere">${e(bt.instructions.trim()).replace(/\r?\n/g, "<br>")}</div></div>`
+    }
+    extra += `</div>`
+    plainDetails.push(
+      `--- ${bt.methodLabel} ---`,
+      `${amtTitle}: ${bt.amountFormatted}`,
+      `${refTitle}: ${bt.reference}`,
+      ...bt.fields.map((f) => `${f.label}: ${f.value}`),
+      ...(bt.instructions?.trim() ? [`${instrTitle}:\n${bt.instructions.trim()}`] : []),
+    )
+  }
   if (id === "welcome" || id === "loyalty") {
     extra = `<p style="margin:0;font-size:11px;font-weight:bold;letter-spacing:1px">${e(c.member)}</p><p style="margin:10px 0;font-size:44px;font-weight:800;color:${theme.accent}">−7%</p>${p(c.auto)}`
     plainDetails.push(`${c.member}: −7%`, c.auto)

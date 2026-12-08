@@ -5,11 +5,13 @@ import { CheckCircle2, Clock } from "lucide-react"
 import { buttonVariants } from "@/components/ui/button"
 import { Breadcrumbs } from "@/components/layout/breadcrumbs"
 import { OrderPayPalSection } from "@/components/checkout/order-paypal-section"
+import { CustomerTransferDetailsCard } from "@/components/account/customer-transfer-details-card"
 import { OrderConversionTracker } from "@/components/legal/consent-defaults"
 import { fmt, getDictionary, localeMeta, parseStore, storePath } from "@/lib/i18n"
 import { getExtras } from "@/lib/i18n/extras"
 import { formatPrice, MARKETS, type Market } from "@/lib/markets"
 import { getOrderByNumber, maskEmail } from "@/lib/orders"
+import { getManualTransferRequestByOrderId } from "@/lib/payments/manual-transfers"
 import { getSepaReportedAt, hasSepaBankTransfer } from "@/lib/payments/sepa"
 import { getPaymentSettings } from "@/lib/payments/settings"
 
@@ -29,6 +31,7 @@ export default async function OrderPage({ params, searchParams }: { params: Para
     getPaymentSettings(),
   ])
   if (!order || order.market !== store.market) notFound()
+  const manualTransfer = await getManualTransferRequestByOrderId(order.id)
   const t = getDictionary(store)
   const x = getExtras(store)
   const meta = localeMeta(store)
@@ -61,14 +64,23 @@ export default async function OrderPage({ params, searchParams }: { params: Para
           <p className="max-w-xl leading-relaxed">
             {fmt(pageLead, { number: order.orderNumber, email: maskEmail(order.email) })}
           </p>
-          <p
-            className={`max-w-xl border-l-2 pl-4 text-sm leading-relaxed text-muted-foreground ${
-              isPending ? "border-amber-500" : "border-primary"
-            }`}
-          >
-            {paymentNote}
-          </p>
-          {isPending && (
+          {!(isPending && manualTransfer) && (
+            <p
+              className={`max-w-xl border-l-2 pl-4 text-sm leading-relaxed text-muted-foreground ${
+                isPending ? "border-amber-500" : "border-primary"
+              }`}
+            >
+              {paymentNote}
+            </p>
+          )}
+          {manualTransfer && (
+            <CustomerTransferDetailsCard
+              request={manualTransfer}
+              amountFormatted={price(order.totalCents)}
+              lang={meta.content}
+            />
+          )}
+          {isPending && !manualTransfer && (
             <OrderPayPalSection
               orderNumber={order.orderNumber}
               currency={MARKETS[order.market as Market].currency}

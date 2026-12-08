@@ -9,9 +9,12 @@ import { getExtras } from "@/lib/i18n/extras"
 import { policyHref } from "@/lib/legal/pages"
 import { formatPrice, type Market } from "@/lib/markets"
 import { getOrdersForUser } from "@/lib/orders"
+import { getManualTransferRequestsForOrderIds } from "@/lib/payments/manual-transfers"
+import { getManualTransferCopy } from "@/lib/payments/manual-transfers-types"
 import { getShipmentEventsForOrders } from "@/lib/shipping/events"
 import { statusLabel, type OrderStatus } from "@/lib/shipping/tracking"
 import { Breadcrumbs } from "@/components/layout/breadcrumbs"
+import { CustomerTransferDetailsCard } from "@/components/account/customer-transfer-details-card"
 import { SocialSignIn } from "@/components/account/social-sign-in"
 import { EmailAuthForm } from "@/components/account/email-auth-form"
 import { SignOutButton } from "@/components/account/sign-out-button"
@@ -92,7 +95,11 @@ export default async function AccountPage({ params, searchParams }: { params: Pa
   }
 
   const orders = await getOrdersForUser(user.id, store.market)
-  const events = await getShipmentEventsForOrders(orders.map((o) => o.id))
+  const [events, manualTransfers] = await Promise.all([
+    getShipmentEventsForOrders(orders.map((o) => o.id)),
+    getManualTransferRequestsForOrderIds(orders.map((o) => o.id)),
+  ])
+  const manualCopy = getManualTransferCopy(meta.content)
   const date = new Intl.DateTimeFormat(meta.intlLocale, { dateStyle: "medium" })
 
   return (
@@ -135,24 +142,45 @@ export default async function AccountPage({ params, searchParams }: { params: Pa
           <ul className="flex flex-col gap-3">
             {orders.map((order) => {
               const latest = events[order.id]?.[0]
+              const transfer = manualTransfers[order.id]
+              const formattedTotal = formatPrice(order.totalCents, order.market as Market, meta.intlLocale)
               return (
                 <li key={order.id}>
-                  <details className="group border border-border bg-card">
+                  <details
+                    className="group border border-border bg-card"
+                    open={transfer?.status === "details_sent" ? true : undefined}
+                  >
                     <summary className="grid cursor-pointer gap-2 p-4 sm:grid-cols-4 sm:items-center">
                       <span className="font-mono font-semibold">{order.orderNumber}</span>
                       <span className="text-sm text-muted-foreground">
                         {x.account.placed}: {date.format(order.createdAt)}
                       </span>
-                      <span className="text-sm">
-                        {latest
-                          ? statusLabel(latest.status, meta.content, latest.carrier)
-                          : x.orderStatus[order.status as OrderStatus] ?? order.status}
+                      <span className="flex flex-wrap items-center gap-1.5 text-sm">
+                        <span>
+                          {latest
+                            ? statusLabel(latest.status, meta.content, latest.carrier)
+                            : x.orderStatus[order.status as OrderStatus] ?? order.status}
+                        </span>
+                        {transfer && (
+                          <span className="rounded bg-primary/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wide text-primary">
+                            {manualCopy.methods[transfer.method].badge} ·{" "}
+                            {manualCopy.statusLabels[transfer.status]}
+                          </span>
+                        )}
                       </span>
                       <span className="font-mono tabular-nums sm:text-right">
-                        {formatPrice(order.totalCents, order.market as Market, meta.intlLocale)}
+                        {formattedTotal}
                       </span>
                     </summary>
-                    <div className="flex flex-col gap-3 border-t border-border p-4 text-sm">
+                    <div className="flex flex-col gap-4 border-t border-border p-4 text-sm">
+                      {transfer && (
+                        <CustomerTransferDetailsCard
+                          request={transfer}
+                          amountFormatted={formattedTotal}
+                          lang={meta.content}
+                          compact
+                        />
+                      )}
                       <ul className="flex flex-col gap-1">
                         {order.items.map((item) => (
                           <li key={item.id} className="flex justify-between gap-4">
@@ -165,12 +193,20 @@ export default async function AccountPage({ params, searchParams }: { params: Pa
                           </li>
                         ))}
                       </ul>
-                      <Link
-                        href={storePath(store, `/track/${order.trackingNumber ?? order.orderNumber}`)}
-                        className="self-start font-semibold text-primary underline underline-offset-4"
-                      >
-                        {x.order.track}
-                      </Link>
+                      <div className="flex flex-wrap items-center gap-4">
+                        <Link
+                          href={storePath(store, `/order/${order.orderNumber}`)}
+                          className="font-semibold text-foreground underline underline-offset-4"
+                        >
+                          {x.order.number}: {order.orderNumber}
+                        </Link>
+                        <Link
+                          href={storePath(store, `/track/${order.trackingNumber ?? order.orderNumber}`)}
+                          className="font-semibold text-primary underline underline-offset-4"
+                        >
+                          {x.order.track}
+                        </Link>
+                      </div>
                     </div>
                   </details>
                 </li>

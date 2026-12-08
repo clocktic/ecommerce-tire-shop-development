@@ -1,0 +1,560 @@
+import type { ContentLang } from "@/lib/i18n/config"
+
+export const MANUAL_TRANSFER_METHODS = ["ach", "zelle", "wire"] as const
+export type ManualTransferMethod = (typeof MANUAL_TRANSFER_METHODS)[number]
+
+export const MANUAL_TRANSFER_STATUSES = [
+  "pending_details",
+  "details_sent",
+  "awaiting_verification",
+  "paid",
+  "cancelled",
+  "expired",
+] as const
+export type ManualTransferStatus = (typeof MANUAL_TRANSFER_STATUSES)[number]
+
+export interface ManualTransferSettings {
+  enabled: boolean
+  enabledUs: boolean
+  enabledEu: boolean
+  achEnabled: boolean
+  zelleEnabled: boolean
+  wireEnabled: boolean
+  checkoutTitle: string | null
+  checkoutNotice: string | null
+}
+
+export const DEFAULT_MANUAL_TRANSFER_SETTINGS: ManualTransferSettings = {
+  enabled: false,
+  enabledUs: true,
+  enabledEu: true,
+  achEnabled: true,
+  zelleEnabled: true,
+  wireEnabled: true,
+  checkoutTitle: null,
+  checkoutNotice: null,
+}
+
+export interface ManualRequisiteSnapshot {
+  requisiteId: string
+  method: ManualTransferMethod
+  label: string
+  currency: string
+  recipientName?: string | null
+  bankName?: string | null
+  routingNumber?: string | null
+  accountNumber?: string | null
+  accountType?: string | null
+  swiftBic?: string | null
+  iban?: string | null
+  bankAddress?: string | null
+  zelleEmail?: string | null
+  zellePhone?: string | null
+}
+
+export interface ManualTransferHistoryEvent {
+  at: string
+  type:
+    | "created"
+    | "details_sent"
+    | "details_resent"
+    | "customer_reported"
+    | "status_changed"
+    | "note_updated"
+  summary: string
+}
+
+export interface ManualTransferRequisite {
+  id: string
+  method: ManualTransferMethod
+  label: string
+  market: "all" | "us" | "eu"
+  currency: string
+  isActive: boolean
+  isDefault: boolean
+  recipientName: string | null
+  bankName: string | null
+  routingNumber: string | null
+  accountNumber: string | null
+  accountType: string | null
+  swiftBic: string | null
+  iban: string | null
+  bankAddress: string | null
+  zelleEmail: string | null
+  zellePhone: string | null
+  memoTemplate: string | null
+  instructions: string | null
+  internalNotes: string | null
+  usageCount: number
+  createdAt: string
+  updatedAt: string
+}
+
+export interface ManualTransferRequestDTO {
+  id: string
+  orderId: string
+  orderNumber: string
+  market: "us" | "eu"
+  lang: string
+  userId: string | null
+  customerName: string
+  customerEmail: string
+  customerPhone: string | null
+  method: ManualTransferMethod
+  amountCents: number
+  currency: string
+  status: ManualTransferStatus
+  customerNote: string | null
+  requisiteId: string | null
+  requisiteSnapshot: ManualRequisiteSnapshot | null
+  paymentReference: string | null
+  paymentInstructions: string | null
+  detailsSentAt: string | null
+  detailsSentCount: number
+  customerReportedPaidAt: string | null
+  paidAt: string | null
+  adminNotes: string | null
+  history: ManualTransferHistoryEvent[]
+  createdAt: string
+  updatedAt: string
+  orderStatus?: string
+  shippingSummary?: string | null
+  items?: {
+    id: string
+    productName: string
+    brandName: string | null
+    quantity: number
+    lineTotalCents: number
+  }[]
+}
+
+export function isManualTransferMethod(value: unknown): value is ManualTransferMethod {
+  return typeof value === "string" && (MANUAL_TRANSFER_METHODS as readonly string[]).includes(value)
+}
+
+export function isManualTransferStatus(value: unknown): value is ManualTransferStatus {
+  return typeof value === "string" && (MANUAL_TRANSFER_STATUSES as readonly string[]).includes(value)
+}
+
+export function isManualTransferEnabledForMarket(
+  settings: ManualTransferSettings,
+  market: "us" | "eu",
+): boolean {
+  if (!settings.enabled) return false
+  if (market === "us" && !settings.enabledUs) return false
+  if (market === "eu" && !settings.enabledEu) return false
+  return settings.achEnabled || settings.zelleEnabled || settings.wireEnabled
+}
+
+export function getEnabledManualTransferMethods(
+  settings: ManualTransferSettings,
+  market: "us" | "eu",
+): ManualTransferMethod[] {
+  if (!isManualTransferEnabledForMarket(settings, market)) return []
+  const list: ManualTransferMethod[] = []
+  if (settings.achEnabled) list.push("ach")
+  if (settings.zelleEnabled) list.push("zelle")
+  if (settings.wireEnabled) list.push("wire")
+  return list
+}
+
+export const MANUAL_METHOD_ADMIN_LABELS: Record<ManualTransferMethod, string> = {
+  ach: "ACH перевод",
+  zelle: "Zelle перевод",
+  wire: "Wire перевод",
+}
+
+export const MANUAL_STATUS_ADMIN_LABELS: Record<ManualTransferStatus, string> = {
+  pending_details: "Ждёт реквизиты",
+  details_sent: "Реквизиты отправлены",
+  awaiting_verification: "Клиент отправил перевод",
+  paid: "Оплачено",
+  cancelled: "Отменено",
+  expired: "Просрочено",
+}
+
+export function formatRequisiteFieldsForDisplay(
+  snapshot: ManualRequisiteSnapshot,
+): { label: string; value: string; mono?: boolean }[] {
+  const fields: { label: string; value: string; mono?: boolean }[] = []
+  if (snapshot.recipientName) {
+    fields.push({ label: "Recipient / Beneficiary", value: snapshot.recipientName })
+  }
+  if (snapshot.method === "zelle") {
+    if (snapshot.zelleEmail) {
+      fields.push({ label: "Zelle Email", value: snapshot.zelleEmail, mono: true })
+    }
+    if (snapshot.zellePhone) {
+      fields.push({ label: "Zelle Phone", value: snapshot.zellePhone, mono: true })
+    }
+  }
+  if (snapshot.bankName) {
+    fields.push({ label: "Bank Name", value: snapshot.bankName })
+  }
+  if (snapshot.routingNumber) {
+    fields.push({
+      label: snapshot.method === "wire" ? "ABA / Wire Routing Number" : "ACH Routing Number",
+      value: snapshot.routingNumber,
+      mono: true,
+    })
+  }
+  if (snapshot.accountNumber) {
+    fields.push({ label: "Account Number", value: snapshot.accountNumber, mono: true })
+  }
+  if (snapshot.accountType) {
+    fields.push({ label: "Account Type", value: snapshot.accountType })
+  }
+  if (snapshot.swiftBic) {
+    fields.push({ label: "SWIFT / BIC", value: snapshot.swiftBic, mono: true })
+  }
+  if (snapshot.iban) {
+    fields.push({ label: "IBAN", value: snapshot.iban, mono: true })
+  }
+  if (snapshot.bankAddress) {
+    fields.push({ label: "Bank Address", value: snapshot.bankAddress })
+  }
+  return fields
+}
+
+export interface ManualTransferStorefrontCopy {
+  sectionTitle: string
+  sectionSubtitle: string
+  methods: Record<
+    ManualTransferMethod,
+    {
+      title: string
+      badge: string
+      description: string
+      cta: string
+    }
+  >
+  noteLabel: string
+  notePlaceholder: string
+  howItWorks: string
+  statusLabels: Record<ManualTransferStatus, string>
+  pendingBoxTitle: string
+  pendingBoxBody: string
+  sentBoxTitle: string
+  sentBoxBody: string
+  awaitingBoxTitle: string
+  awaitingBoxBody: string
+  paidBoxTitle: string
+  paidBoxBody: string
+  amountLabel: string
+  referenceLabel: string
+  referenceWarning: string
+  instructionsLabel: string
+  copyLabel: string
+  copiedLabel: string
+  reportSentCta: string
+  reportSentSuccess: string
+  sentAtLabel: string
+  viewDetailsInAccount: string
+}
+
+const EN_COPY: ManualTransferStorefrontCopy = {
+  sectionTitle: "Bank Transfer / Direct Payment",
+  sectionSubtitle:
+    "Submit your order to request verified payment details and transfer instructions. We will email them to you and display them in your Account under Orders.",
+  methods: {
+    ach: {
+      title: "ACH Bank Transfer",
+      badge: "ACH",
+      description: "Direct US bank-to-bank ACH transfer. Request routing & account details with your unique payment reference.",
+      cta: "Request ACH Payment Details",
+    },
+    zelle: {
+      title: "Zelle Transfer",
+      badge: "Zelle",
+      description: "Fast bank transfer via Zelle. Request our verified Zelle recipient details and payment memo.",
+      cta: "Request Zelle Payment Details",
+    },
+    wire: {
+      title: "Wire Transfer",
+      badge: "Wire",
+      description: "Domestic or international bank wire transfer. Request full beneficiary, routing/SWIFT details and memo.",
+      cta: "Request Wire Transfer Details",
+    },
+  },
+  noteLabel: "Optional note for billing team",
+  notePlaceholder: "e.g., preferred bank or sender name",
+  howItWorks:
+    "No payment is taken right now. After you place this order, our team will issue your exact payment details and required transfer comment by email and in your Account.",
+  statusLabels: {
+    pending_details: "Awaiting payment details",
+    details_sent: "Payment details ready",
+    awaiting_verification: "Transfer reported — verifying",
+    paid: "Payment confirmed",
+    cancelled: "Cancelled",
+    expired: "Expired",
+  },
+  pendingBoxTitle: "Payment Details Request Received",
+  pendingBoxBody:
+    "Our billing team has received your request. As soon as your payment details and transfer comment are assigned, we will email them to you and display them right here and in your Account.",
+  sentBoxTitle: "Your Payment Details & Transfer Instructions",
+  sentBoxBody:
+    "Please send the exact amount below using the provided details and include the required payment reference/comment so we can match your transfer immediately.",
+  awaitingBoxTitle: "Transfer Reported — Verification in Progress",
+  awaitingBoxBody:
+    "Thank you! We received your confirmation that the transfer was sent. Our team is verifying receipt and will confirm your order by email shortly.",
+  paidBoxTitle: "Transfer Received & Confirmed",
+  paidBoxBody: "Your payment has been verified and your order is now being processed.",
+  amountLabel: "Amount to Transfer",
+  referenceLabel: "Required Payment Comment / Memo",
+  referenceWarning: "Include this exact comment in your transfer memo/reference field.",
+  instructionsLabel: "Payment Instructions",
+  copyLabel: "Copy",
+  copiedLabel: "Copied",
+  reportSentCta: "I have sent the transfer",
+  reportSentSuccess: "Thank you — we notified our billing team to verify your transfer.",
+  sentAtLabel: "Details issued",
+  viewDetailsInAccount: "Payment details are also saved in your Account → Orders.",
+}
+
+const STOREFRONT_COPY: Record<ContentLang, ManualTransferStorefrontCopy> = {
+  en: EN_COPY,
+  de: {
+    ...EN_COPY,
+    sectionTitle: "Banküberweisung / Direktzahlung",
+    sectionSubtitle:
+      "Geben Sie Ihre Bestellung auf, um geprüfte Zahlungsdaten und Überweisungshinweise anzufordern. Sie erhalten diese per E-Mail und in Ihrem Konto unter Bestellungen.",
+    methods: {
+      ach: {
+        title: "ACH-Banküberweisung",
+        badge: "ACH",
+        description: "Direkte ACH-Banküberweisung. Fordern Sie Bankverbindung und Verwendungszweck an.",
+        cta: "ACH-Zahlungsdaten anfordern",
+      },
+      zelle: {
+        title: "Zelle-Überweisung",
+        badge: "Zelle",
+        description: "Schnelle Überweisung per Zelle. Fordern Sie unsere Zelle-Empfängerdaten und den Verwendungszweck an.",
+        cta: "Zelle-Zahlungsdaten anfordern",
+      },
+      wire: {
+        title: "Wire-Überweisung (Banküberweisung)",
+        badge: "Wire",
+        description: "Nationale oder internationale Banküberweisung. Fordern Sie vollständige Empfänger- und SWIFT-Daten an.",
+        cta: "Wire-Zahlungsdaten anfordern",
+      },
+    },
+    statusLabels: {
+      pending_details: "Zahlungsdaten werden vorbereitet",
+      details_sent: "Zahlungsdaten bereit",
+      awaiting_verification: "Überweisung gemeldet — wird geprüft",
+      paid: "Zahlung bestätigt",
+      cancelled: "Storniert",
+      expired: "Abgelaufen",
+    },
+    amountLabel: "Überweisungsbetrag",
+    referenceLabel: "Erforderlicher Verwendungszweck",
+    instructionsLabel: "Zahlungshinweise",
+    copyLabel: "Kopieren",
+    copiedLabel: "Kopiert",
+    reportSentCta: "Ich habe die Überweisung gesendet",
+  },
+  fr: {
+    ...EN_COPY,
+    sectionTitle: "Virement bancaire / Paiement direct",
+    sectionSubtitle:
+      "Validez votre commande pour recevoir les coordonnées bancaires et instructions de paiement par e-mail ainsi que dans votre compte.",
+    methods: {
+      ach: {
+        title: "Virement ACH",
+        badge: "ACH",
+        description: "Virement bancaire ACH direct. Demandez les coordonnées bancaires et la référence de paiement.",
+        cta: "Demander les coordonnées ACH",
+      },
+      zelle: {
+        title: "Transfert Zelle",
+        badge: "Zelle",
+        description: "Paiement rapide via Zelle. Demandez nos coordonnées Zelle vérifiées et le commentaire requis.",
+        cta: "Demander les coordonnées Zelle",
+      },
+      wire: {
+        title: "Virement Wire",
+        badge: "Wire",
+        description: "Virement bancaire national ou international. Demandez les coordonnées complètes et le code SWIFT.",
+        cta: "Demander les coordonnées Wire",
+      },
+    },
+    statusLabels: {
+      pending_details: "En attente des coordonnées",
+      details_sent: "Coordonnées disponibles",
+      awaiting_verification: "Virement signalé — vérification en cours",
+      paid: "Paiement confirmé",
+      cancelled: "Annulé",
+      expired: "Expiré",
+    },
+    amountLabel: "Montant à virer",
+    referenceLabel: "Référence / Motif obligatoire",
+    instructionsLabel: "Instructions de paiement",
+    copyLabel: "Copier",
+    copiedLabel: "Copié",
+    reportSentCta: "J'ai effectué le virement",
+  },
+  it: {
+    ...EN_COPY,
+    sectionTitle: "Bonifico bancario / Pagamento diretto",
+    sectionSubtitle:
+      "Invia l'ordine per richiedere le coordinate di pagamento e le istruzioni. Le riceverai via email e nel tuo Account alla sezione Ordini.",
+    methods: {
+      ach: {
+        title: "Trasferimento ACH",
+        badge: "ACH",
+        description: "Trasferimento bancario ACH diretto. Richiedi le coordinate e la causale di pagamento.",
+        cta: "Richiedi coordinate ACH",
+      },
+      zelle: {
+        title: "Trasferimento Zelle",
+        badge: "Zelle",
+        description: "Pagamento rapido con Zelle. Richiedi i dati del destinatario Zelle e la causale.",
+        cta: "Richiedi coordinate Zelle",
+      },
+      wire: {
+        title: "Bonifico Wire",
+        badge: "Wire",
+        description: "Bonifico bancario nazionale o internazionale. Richiedi coordinate complete e codice SWIFT.",
+        cta: "Richiedi coordinate Wire",
+      },
+    },
+    statusLabels: {
+      pending_details: "In attesa delle coordinate",
+      details_sent: "Coordinate pronte",
+      awaiting_verification: "Bonifico segnalato — in verifica",
+      paid: "Pagamento confermato",
+      cancelled: "Annullato",
+      expired: "Scaduto",
+    },
+    amountLabel: "Importo da trasferire",
+    referenceLabel: "Causale obbligatoria",
+    instructionsLabel: "Istruzioni di pagamento",
+    copyLabel: "Copia",
+    copiedLabel: "Copiato",
+    reportSentCta: "Ho inviato il trasferimento",
+  },
+  es: {
+    ...EN_COPY,
+    sectionTitle: "Transferencia bancaria / Pago directo",
+    sectionSubtitle:
+      "Envía tu pedido para solicitar los datos bancarios y las instrucciones de pago. Los recibirás por correo y en tu Cuenta en la sección Pedidos.",
+    methods: {
+      ach: {
+        title: "Transferencia ACH",
+        badge: "ACH",
+        description: "Transferencia bancaria ACH directa. Solicita los datos de cuenta y el concepto de pago.",
+        cta: "Solicitar datos ACH",
+      },
+      zelle: {
+        title: "Transferencia Zelle",
+        badge: "Zelle",
+        description: "Pago rápido mediante Zelle. Solicita nuestros datos Zelle verificados y el concepto.",
+        cta: "Solicitar datos Zelle",
+      },
+      wire: {
+        title: "Transferencia Wire",
+        badge: "Wire",
+        description: "Transferencia bancaria nacional o internacional. Solicita los datos completos y código SWIFT.",
+        cta: "Solicitar datos Wire",
+      },
+    },
+    statusLabels: {
+      pending_details: "Esperando datos de pago",
+      details_sent: "Datos de pago listos",
+      awaiting_verification: "Transferencia notificada — verificando",
+      paid: "Pago confirmado",
+      cancelled: "Cancelado",
+      expired: "Expirado",
+    },
+    amountLabel: "Importe a transferir",
+    referenceLabel: "Concepto / Comentario obligatorio",
+    instructionsLabel: "Instrucciones de pago",
+    copyLabel: "Copiar",
+    copiedLabel: "Copiado",
+    reportSentCta: "Ya realicé la transferencia",
+  },
+  "es-419": {
+    ...EN_COPY,
+    sectionTitle: "Transferencia bancaria / Pago directo",
+    sectionSubtitle:
+      "Envía tu pedido para solicitar los datos bancarios y las instrucciones de pago. Los recibirás por correo y en tu Cuenta en la sección Pedidos.",
+    methods: {
+      ach: {
+        title: "Transferencia ACH",
+        badge: "ACH",
+        description: "Transferencia bancaria ACH directa. Solicita los datos de cuenta y el concepto de pago.",
+        cta: "Solicitar datos ACH",
+      },
+      zelle: {
+        title: "Transferencia Zelle",
+        badge: "Zelle",
+        description: "Pago rápido mediante Zelle. Solicita nuestros datos Zelle verificados y el concepto.",
+        cta: "Solicitar datos Zelle",
+      },
+      wire: {
+        title: "Transferencia Wire",
+        badge: "Wire",
+        description: "Transferencia bancaria nacional o internacional. Solicita los datos completos y código SWIFT.",
+        cta: "Solicitar datos Wire",
+      },
+    },
+    statusLabels: {
+      pending_details: "Esperando datos de pago",
+      details_sent: "Datos de pago listos",
+      awaiting_verification: "Transferencia notificada — verificando",
+      paid: "Pago confirmado",
+      cancelled: "Cancelado",
+      expired: "Expirado",
+    },
+    amountLabel: "Monto a transferir",
+    referenceLabel: "Concepto / Comentario obligatorio",
+    instructionsLabel: "Instrucciones de pago",
+    copyLabel: "Copiar",
+    copiedLabel: "Copiado",
+    reportSentCta: "Ya envié la transferencia",
+  },
+  nl: {
+    ...EN_COPY,
+    sectionTitle: "Bankoverschrijving / Directe betaling",
+    sectionSubtitle:
+      "Plaats uw bestelling om geverifieerde betaalgegevens en instructies aan te vragen. U ontvangt deze per e-mail en in uw Account onder Bestellingen.",
+    methods: {
+      ach: {
+        title: "ACH-bankoverschrijving",
+        badge: "ACH",
+        description: "Directe ACH-bankoverschrijving. Vraag rekeninggegevens en betalingskenmerk aan.",
+        cta: "ACH-betaalgegevens aanvragen",
+      },
+      zelle: {
+        title: "Zelle-overschrijving",
+        badge: "Zelle",
+        description: "Snelle betaling via Zelle. Vraag onze geverifieerde Zelle-gegevens en kenmerk aan.",
+        cta: "Zelle-betaalgegevens aanvragen",
+      },
+      wire: {
+        title: "Wire-overschrijving",
+        badge: "Wire",
+        description: "Nationale of internationale bankoverschrijving. Vraag volledige gegevens en SWIFT-code aan.",
+        cta: "Wire-betaalgegevens aanvragen",
+      },
+    },
+    statusLabels: {
+      pending_details: "Wachten op betaalgegevens",
+      details_sent: "Betaalgegevens gereed",
+      awaiting_verification: "Betaling gemeld — wordt gecontroleerd",
+      paid: "Betaling bevestigd",
+      cancelled: "Geannuleerd",
+      expired: "Verlopen",
+    },
+    amountLabel: "Over te maken bedrag",
+    referenceLabel: "Verplicht betalingskenmerk",
+    instructionsLabel: "Betaalinstructies",
+    copyLabel: "Kopiëren",
+    copiedLabel: "Gekopieerd",
+    reportSentCta: "Ik heb de overschrijving verstuurd",
+  },
+}
+
+export function getManualTransferCopy(lang: string): ManualTransferStorefrontCopy {
+  return STOREFRONT_COPY[lang as ContentLang] ?? EN_COPY
+}
