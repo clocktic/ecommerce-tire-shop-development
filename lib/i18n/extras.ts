@@ -20,8 +20,9 @@ export type Extras = {
     orders: string
     noOrders: string
     signOut: string
-    placed: string
-    status: string
+  placed: string
+  downloadInvoice: string
+  status: string
     total: string
     error: string
     orEmail: string
@@ -182,8 +183,9 @@ const en: Extras = {
     orders: "Your orders",
     noOrders: "No orders yet. Orders placed while signed in appear here.",
     signOut: "Sign out",
-    placed: "Placed",
-    status: "Status",
+  placed: "Placed",
+  downloadInvoice: "Download invoice",
+  status: "Status",
     total: "Total",
     error: "Sign-in failed. Please try again.",
     orEmail: "Or continue with email",
@@ -365,8 +367,9 @@ const es419: Extras = {
     orders: "Tus pedidos",
     noOrders: "Aún no tienes pedidos. Los pedidos hechos con la sesión iniciada aparecen aquí.",
     signOut: "Cerrar sesión",
-    placed: "Fecha",
-    status: "Estado",
+  placed: "Fecha",
+  downloadInvoice: "Descargar factura",
+  status: "Estado",
     total: "Total",
     error: "No se pudo iniciar sesión. Inténtalo de nuevo.",
     orEmail: "O continúa con tu correo",
@@ -596,9 +599,10 @@ const de: Extras = {
     orders: "Ihre Bestellungen",
     noOrders: "Noch keine Bestellungen. Bestellungen, die Sie angemeldet aufgeben, erscheinen hier.",
     signOut: "Abmelden",
-    placed: "Datum",
-    status: "Status",
-    total: "Summe",
+  placed: "Datum",
+  downloadInvoice: "Rechnung herunterladen",
+  status: "Status",
+  total: "Summe",
     error: "Anmeldung fehlgeschlagen. Bitte versuchen Sie es erneut.",
     orEmail: "Oder mit E-Mail fortfahren",
     name: "Vollständiger Name",
@@ -779,8 +783,9 @@ const fr: Extras = {
     orders: "Vos commandes",
     noOrders: "Aucune commande enregistrée. Les commandes passées en étant connecté apparaissent ici.",
     signOut: "Se déconnecter",
-    placed: "Date",
-    status: "Statut",
+  placed: "Date",
+  downloadInvoice: "Télécharger la facture",
+  status: "Statut",
     total: "Total",
     error: "La connexion a échoué. Veuillez réessayer.",
     orEmail: "Ou continuez avec votre e-mail",
@@ -962,8 +967,9 @@ const it: Extras = {
     orders: "I tuoi ordini",
     noOrders: "Nessun ordine. Gli ordini effettuati dopo l'accesso compaiono qui.",
     signOut: "Esci",
-    placed: "Data",
-    status: "Stato",
+  placed: "Data",
+  downloadInvoice: "Scarica la fattura",
+  status: "Stato",
     total: "Totale",
     error: "Accesso non riuscito. Riprova.",
     orEmail: "Oppure continua con l'e-mail",
@@ -1145,9 +1151,10 @@ const nl: Extras = {
     orders: "Je bestellingen",
     noOrders: "Nog geen bestellingen. Bestellingen die je ingelogd plaatst, verschijnen hier.",
     signOut: "Uitloggen",
-    placed: "Datum",
-    status: "Status",
-    total: "Totaal",
+  placed: "Datum",
+  downloadInvoice: "Factuur downloaden",
+  status: "Status",
+  total: "Totaal",
     error: "Inloggen mislukt. Probeer het opnieuw.",
     orEmail: "Of ga verder met e-mail",
     name: "Volledige naam",

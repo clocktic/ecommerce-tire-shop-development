@@ -206,6 +206,14 @@ export default async function AccountPage({ params, searchParams }: { params: Pa
                         >
                           {x.order.track}
                         </Link>
+                        {transfer ? (
+                          <a
+                            href={`/api/account/orders/${encodeURIComponent(order.orderNumber)}/invoice`}
+                            className="font-semibold text-foreground underline underline-offset-4"
+                          >
+                            {x.account.downloadInvoice}
+                          </a>
+                        ) : null}
                       </div>
                     </div>
                   </details>

@@ -11,6 +11,7 @@
   "dependencies": {
     "@base-ui/react": "^1.5.0",
     "@gsap/react": "^2.1.2",
+    "@pdf-lib/fontkit": "^1.1.1",
     "@vercel/analytics": "1.6.1",
     "@vercel/blob": "^2.8.2",
     "better-auth": "^1.7.8",
@@ -22,6 +23,7 @@
     "lucide-react": "^1.16.0",
     "next": "16.4.0",
     "nodemailer": "^10.1.1",
+    "pdf-lib": "^1.17.1",
     "pg": "^8.23.1",
     "react": "^19",
     "react-dom": "^19",

@@ -13,6 +13,8 @@ import {
   type ManualTransferRequisiteRow,
 } from "@/lib/db/schema"
 import { sendMail, sendStoreInboxMail } from "@/lib/email"
+import { tryInvoiceAttachmentForOrder } from "@/lib/invoices/for-order"
+import { invoiceEmailNote } from "@/lib/invoices/pdf"
 import { emailCopy, emailStore } from "@/lib/email-templates"
 import { localeMeta } from "@/lib/i18n/config"
 import { newId } from "@/lib/ids"
@@ -590,6 +592,22 @@ export async function sendManualTransferDetails(input: {
     ? `${base}/account`
     : `${base}/order/${encodeURIComponent(reqRow.orderNumber)}`
 
+  const invoiceAttachment = await tryInvoiceAttachmentForOrder(
+    reqRow.orderId,
+    {
+      method,
+      status: reqRow.status === "paid" ? "paid" : "details_sent",
+      reference,
+      instructions,
+      paymentLinkUrl: null,
+      fields,
+    },
+    {
+      name: reqRow.customerName,
+      email: reqRow.customerEmail,
+      phone: reqRow.customerPhone,
+    },
+  )
   const emailSent = await sendMail({
     to: reqRow.customerEmail,
     template: "order",
@@ -598,7 +616,9 @@ export async function sendManualTransferDetails(input: {
     paragraphs: [
       `${reqRow.customerName}, ${t.sentBoxBody}`,
       t.viewDetailsInAccount,
+      invoiceEmailNote(store.lang),
     ],
+    attachments: invoiceAttachment ? [invoiceAttachment] : undefined,
     details: {
       orderNumber: reqRow.orderNumber,
       bankTransfer: {
@@ -681,6 +701,22 @@ export async function sendPaymentLink(input: {
     ? `${base}/account`
     : `${base}/order/${encodeURIComponent(reqRow.orderNumber)}`
 
+  const invoiceAttachment = await tryInvoiceAttachmentForOrder(
+    reqRow.orderId,
+    {
+      method: "payment_link",
+      status: reqRow.status === "paid" ? "paid" : "details_sent",
+      reference: reqRow.orderNumber,
+      instructions,
+      paymentLinkUrl,
+      fields: [{ label: t.paymentLinkLabel, value: paymentLinkUrl }],
+    },
+    {
+      name: reqRow.customerName,
+      email: reqRow.customerEmail,
+      phone: reqRow.customerPhone,
+    },
+  )
   const emailSent = await sendMail({
     to: reqRow.customerEmail,
     template: "order",
@@ -689,7 +725,9 @@ export async function sendPaymentLink(input: {
     paragraphs: [
       `${reqRow.customerName}, your payment link for order ${reqRow.orderNumber} is ready.`,
       t.viewDetailsInAccount,
+      invoiceEmailNote(store.lang),
     ],
+    attachments: invoiceAttachment ? [invoiceAttachment] : undefined,
     details: {
       orderNumber: reqRow.orderNumber,
       bankTransfer: {

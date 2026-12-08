@@ -7,6 +7,7 @@ import { getProductBySlug } from "@/lib/catalog/queries"
 import { db } from "@/lib/db"
 import { orderItems, orders } from "@/lib/db/schema"
 import { sendMail, sendStoreInboxMail } from "@/lib/email"
+import { invoiceEmailNote, tryInvoiceAttachment } from "@/lib/invoices/pdf"
 import { newId, newOrderNumber } from "@/lib/ids"
 import { localeMeta, parseStore } from "@/lib/i18n/config"
 import { extrasFor } from "@/lib/i18n/extras"
@@ -276,6 +277,44 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResu
   const meta = localeMeta(store)
   const x = extrasFor(meta.content)
   const formattedTotal = formatPrice(totalCents, store.market, meta.intlLocale)
+  const customerName = `${fields.firstName} ${fields.lastName}`
+  const invoiceAttachment = manualMethod
+    ? await tryInvoiceAttachment({
+        orderNumber,
+        issuedAt: new Date(),
+        market: store.market,
+        orderStatus: "pending",
+        customerName,
+        customerEmail: email,
+        customerPhone: fields.phone,
+        shipTo: {
+          name: customerName,
+          line1: fields.address,
+          city: fields.city,
+          region: fields.state || null,
+          postalCode: fields.postal,
+          country: fields.country,
+        },
+        items: items.map((item) => ({
+          name: item.productName,
+          brand: item.brandName ?? null,
+          quantity: item.quantity,
+          unitPriceCents: item.unitPriceCents,
+          lineTotalCents: item.lineTotalCents,
+        })),
+        subtotalCents,
+        shippingCents,
+        totalCents,
+        payment: {
+          method: manualMethod,
+          status: "pending_details",
+          reference: orderNumber,
+          instructions: null,
+          paymentLinkUrl: null,
+          fields: [],
+        },
+      })
+    : null
   await Promise.all([
     sendMail({
       to: email,
@@ -283,7 +322,8 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResu
       store,
       details: { orderNumber, subtotalCents, discountCents, shippingCents, totalCents, items },
       subject: fmt(x.email.orderSubject, { number: orderNumber }),
-      paragraphs: [],
+      paragraphs: invoiceAttachment ? [invoiceEmailNote(store.lang)] : [],
+      attachments: invoiceAttachment ? [invoiceAttachment] : undefined,
       signoff: x.email.signoff,
     }),
     sendStoreInboxMail({
