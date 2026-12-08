@@ -64,13 +64,15 @@ export default async function OrderPage({ params, searchParams }: { params: Para
           <p className="max-w-xl leading-relaxed">
             {fmt(pageLead, { number: order.orderNumber, email: maskEmail(order.email) })}
           </p>
-          <p
-            className={`max-w-xl border-l-2 pl-4 text-sm leading-relaxed text-muted-foreground ${
-              isPending ? "border-amber-500" : "border-primary"
-            }`}
-          >
-            {paymentNote}
-          </p>
+          {!(isPending && manualTransfer) && (
+            <p
+              className={`max-w-xl border-l-2 pl-4 text-sm leading-relaxed text-muted-foreground ${
+                isPending ? "border-amber-500" : "border-primary"
+              }`}
+            >
+              {paymentNote}
+            </p>
+          )}
           {manualTransfer && (
             <CustomerTransferDetailsCard
               request={manualTransfer}

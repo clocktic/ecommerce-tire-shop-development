@@ -357,8 +357,8 @@ export function PaymentMethodSelector({
       className={cn(
         "rounded-lg border transition-colors",
         choice === "card"
-          ? "border-primary/80 bg-secondary/45 shadow-[0_0_0_1px_rgba(220,38,38,0.25)]"
-          : "border-border bg-secondary/20 hover:border-border/80",
+          ? "border-primary/80 bg-muted/70 shadow-[0_0_0_1px_rgba(220,38,38,0.25)]"
+          : "border-border bg-muted/35 hover:border-border/80",
       )}
     >
       <button
@@ -422,8 +422,8 @@ export function PaymentMethodSelector({
       className={cn(
         "rounded-lg border transition-colors",
         choice === "paypal"
-          ? "border-primary/80 bg-secondary/45 shadow-[0_0_0_1px_rgba(220,38,38,0.25)]"
-          : "border-border bg-secondary/20 hover:border-border/80",
+          ? "border-primary/80 bg-muted/70 shadow-[0_0_0_1px_rgba(220,38,38,0.25)]"
+          : "border-border bg-muted/35 hover:border-border/80",
       )}
     >
       <button
@@ -492,8 +492,8 @@ export function PaymentMethodSelector({
       className={cn(
         "rounded-lg border transition-colors",
         choice === "square"
-          ? "border-primary/80 bg-secondary/45 shadow-[0_0_0_1px_rgba(220,38,38,0.25)]"
-          : "border-border bg-secondary/20 hover:border-border/80",
+          ? "border-primary/80 bg-muted/70 shadow-[0_0_0_1px_rgba(220,38,38,0.25)]"
+          : "border-border bg-muted/35 hover:border-border/80",
       )}
     >
       <button
@@ -565,8 +565,8 @@ export function PaymentMethodSelector({
       className={cn(
         "rounded-lg border transition-colors",
         choice === "authorizenet"
-          ? "border-primary/80 bg-secondary/45 shadow-[0_0_0_1px_rgba(220,38,38,0.25)]"
-          : "border-border bg-secondary/20 hover:border-border/80",
+          ? "border-primary/80 bg-muted/70 shadow-[0_0_0_1px_rgba(220,38,38,0.25)]"
+          : "border-border bg-muted/35 hover:border-border/80",
       )}
     >
       <button
@@ -636,8 +636,8 @@ export function PaymentMethodSelector({
             className={cn(
               "rounded-lg border transition-colors",
               choice === "zen"
-                ? "border-primary/80 bg-secondary/45 shadow-[0_0_0_1px_rgba(220,38,38,0.25)]"
-                : "border-border bg-secondary/20 hover:border-border/80",
+                ? "border-primary/80 bg-muted/70 shadow-[0_0_0_1px_rgba(220,38,38,0.25)]"
+                : "border-border bg-muted/35 hover:border-border/80",
             )}
           >
             <button
@@ -698,8 +698,8 @@ export function PaymentMethodSelector({
             className={cn(
               "rounded-lg border transition-colors",
               choice === "ngenius"
-                ? "border-primary/80 bg-secondary/45 shadow-[0_0_0_1px_rgba(220,38,38,0.25)]"
-                : "border-border bg-secondary/20 hover:border-border/80",
+                ? "border-primary/80 bg-muted/70 shadow-[0_0_0_1px_rgba(220,38,38,0.25)]"
+                : "border-border bg-muted/35 hover:border-border/80",
             )}
           >
             <button
@@ -752,8 +752,8 @@ export function PaymentMethodSelector({
             className={cn(
               "rounded-lg border transition-colors",
               choice === "sepa"
-                ? "border-primary/80 bg-secondary/45 shadow-[0_0_0_1px_rgba(220,38,38,0.25)]"
-                : "border-border bg-secondary/20 hover:border-border/80",
+                ? "border-primary/80 bg-muted/70 shadow-[0_0_0_1px_rgba(220,38,38,0.25)]"
+                : "border-border bg-muted/35 hover:border-border/80",
             )}
           >
             <button
@@ -823,8 +823,8 @@ export function PaymentMethodSelector({
                   className={cn(
                     "rounded-lg border transition-colors",
                     selected
-                      ? "border-primary/80 bg-secondary/45 shadow-[0_0_0_1px_rgba(220,38,38,0.25)]"
-                      : "border-border bg-secondary/20 hover:border-border/80",
+                      ? "border-primary/80 bg-muted/70 shadow-[0_0_0_1px_rgba(220,38,38,0.25)]"
+                      : "border-border bg-muted/35 hover:border-border/80",
                   )}
                 >
                   <button
