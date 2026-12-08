@@ -312,18 +312,20 @@ export function PaymentMethodSelector({
     isMethodEnabledForMarket(effectiveSettings, "shopify", market) && Boolean(cardAction)
   const isUs = market === "us"
   const fallbackChoice: PaymentChoice =
-    showAuthorizeNet
-      ? "authorizenet"
-      : isUs && showPayPal
-        ? "paypal"
-        : showSquare
-          ? "square"
-          : showCard && isUs
-            ? "card"
-            : showZen
-              ? "zen"
-              : showNgenius
-                ? "ngenius"
+    !isUs && showNgenius
+      ? "ngenius"
+      : showAuthorizeNet
+        ? "authorizenet"
+        : isUs && showPayPal
+          ? "paypal"
+          : showSquare
+            ? "square"
+            : showCard && isUs
+              ? "card"
+              : showZen
+                ? "zen"
+                : showNgenius
+                  ? "ngenius"
                 : showPayPal
                   ? "paypal"
                   : showCard
@@ -690,7 +692,7 @@ export function PaymentMethodSelector({
         {showNgenius && (
           <div
             className={cn(
-              "rounded-lg border transition-colors",
+              "order-first rounded-lg border transition-colors",
               choice === "ngenius"
                 ? "border-primary/80 bg-muted/70 shadow-[0_0_0_1px_rgba(220,38,38,0.25)]"
                 : "border-border bg-muted/35 hover:border-border/80",

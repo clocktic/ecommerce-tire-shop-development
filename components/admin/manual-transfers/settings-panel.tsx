@@ -71,8 +71,8 @@ export function SettingsPanel({
   ].filter(Boolean) as string[]
 
   const activeStandardEu = [
-    paymentSettings.authorizenetEu && "Authorize.net",
     paymentSettings.ngeniusEu && "N-Genius",
+    paymentSettings.authorizenetEu && "Authorize.net",
     paymentSettings.paypalEu && "PayPal",
     paymentSettings.shopifyEu && "Shopify",
     paymentSettings.sepaEu && "SEPA",
