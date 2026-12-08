@@ -408,6 +408,24 @@ export async function getManualTransferRequestByOrderId(
   }
 }
 
+export async function getManualTransferRequestByOrderNumber(
+  orderNumber: string,
+): Promise<ManualTransferRequestDTO | null> {
+  const normalized = orderNumber.trim().toUpperCase()
+  if (!normalized || normalized.length > 40) return null
+  try {
+    const [row] = await db
+      .select()
+      .from(manualTransferRequests)
+      .where(eq(manualTransferRequests.orderNumber, normalized))
+      .orderBy(desc(manualTransferRequests.createdAt))
+      .limit(1)
+    return row ? toRequestDTO(row) : null
+  } catch {
+    return null
+  }
+}
+
 export async function getManualTransferRequestsForOrderIds(
   orderIds: string[],
 ): Promise<Record<string, ManualTransferRequestDTO>> {
@@ -616,7 +634,7 @@ export async function sendManualTransferDetails(input: {
     paragraphs: [
       `${reqRow.customerName}, ${t.sentBoxBody}`,
       t.viewDetailsInAccount,
-      invoiceEmailNote(store.lang),
+      ...(invoiceAttachment ? [invoiceEmailNote(store.lang)] : []),
     ],
     attachments: invoiceAttachment ? [invoiceAttachment] : undefined,
     details: {
@@ -725,7 +743,7 @@ export async function sendPaymentLink(input: {
     paragraphs: [
       `${reqRow.customerName}, your payment link for order ${reqRow.orderNumber} is ready.`,
       t.viewDetailsInAccount,
-      invoiceEmailNote(store.lang),
+      ...(invoiceAttachment ? [invoiceEmailNote(store.lang)] : []),
     ],
     attachments: invoiceAttachment ? [invoiceAttachment] : undefined,
     details: {

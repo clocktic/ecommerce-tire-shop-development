@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useTransition } from "react"
+import { useEffect, useState, useTransition } from "react"
 import { useRouter } from "next/navigation"
 import {
   Check,
@@ -22,7 +22,10 @@ import {
   TRANSFER_METHOD_VISUALS,
   TransferMethodIcon,
 } from "@/components/ui/transfer-method-icon"
-import { reportManualTransferSentAction } from "@/lib/actions/manual-transfers"
+import {
+  refreshManualTransferRequestAction,
+  reportManualTransferSentAction,
+} from "@/lib/actions/manual-transfers"
 import {
   formatRequisiteFieldsForDisplay,
   getManualTransferCopy,
@@ -99,7 +102,7 @@ function getCompletedStepCount(status: ManualTransferStatus): number {
 }
 
 export function CustomerTransferDetailsCard({
-  request,
+  request: initialRequest,
   amountFormatted,
   lang = "en",
   compact = false,
@@ -111,7 +114,13 @@ export function CustomerTransferDetailsCard({
 }) {
   const router = useRouter()
   const t = getManualTransferCopy(lang)
-  const [status, setStatus] = useState<ManualTransferStatus>(request.status)
+  const [request, setRequest] = useState(initialRequest)
+  const [status, setStatus] = useState<ManualTransferStatus>(initialRequest.status)
+
+  useEffect(() => {
+    setRequest(initialRequest)
+    setStatus(initialRequest.status)
+  }, [initialRequest])
   const [note, setNote] = useState("")
   const [reportedOk, setReportedOk] = useState(false)
   const [copiedAll, setCopiedAll] = useState(false)
@@ -154,8 +163,19 @@ export function CustomerTransferDetailsCard({
 
   const handleRefreshStatus = () => {
     setRefreshing(true)
-    router.refresh()
-    setTimeout(() => setRefreshing(false), 800)
+    setError(null)
+    startTransition(async () => {
+      const res = await refreshManualTransferRequestAction(request.orderNumber)
+      if (!res.ok || !res.data) {
+        setError(res.ok ? "Could not refresh the payment status." : res.error)
+        setRefreshing(false)
+        return
+      }
+      setRequest(res.data)
+      setStatus(res.data.status)
+      setRefreshing(false)
+      router.refresh()
+    })
   }
 
   return (
