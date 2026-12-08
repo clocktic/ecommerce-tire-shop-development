@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 import fontkit from "@pdf-lib/fontkit"
-import { PDFDocument, rgb, type PDFFont, type PDFPage } from "pdf-lib"
+import { PDFDocument, rgb, type PDFFont, type PDFImage, type PDFPage } from "pdf-lib"
 import { COMPANY, EU_REPRESENTATIVE, companyAddressLine, euRepresentativeAddress } from "@/lib/company"
 import { formatPrice, type Market } from "@/lib/markets"
 import type { ManualTransferMethod, ManualTransferStatus } from "@/lib/payments/manual-transfers-types"
@@ -178,6 +178,16 @@ async function loadFonts(pdf: PDFDocument) {
   return { regular, bold }
 }
 
+async function loadLogo(pdf: PDFDocument): Promise<PDFImage | null> {
+  try {
+    const bytes = await readFile(path.join(process.cwd(), "public", "apple-icon.png"))
+    return await pdf.embedPng(bytes)
+  } catch (error) {
+    console.error("[invoice] logo skipped:", error)
+    return null
+  }
+}
+
 export async function buildOrderInvoicePdf(input: OrderInvoiceInput): Promise<Uint8Array> {
   const pdf = await PDFDocument.create()
   pdf.setTitle(`Invoice ${input.orderNumber}`)
@@ -186,7 +196,8 @@ export async function buildOrderInvoicePdf(input: OrderInvoiceInput): Promise<Ui
   pdf.setCreator(`${COMPANY.tradingName} · ${COMPANY.domain}`)
   pdf.setProducer(COMPANY.legalName)
   const fonts = await loadFonts(pdf)
-  const doc = new InvoiceCanvas(pdf, fonts, input.orderNumber)
+  const logo = await loadLogo(pdf)
+  const doc = new InvoiceCanvas(pdf, fonts, input.orderNumber, logo)
   doc.drawFirstPage(input)
   doc.stampFooters()
   return pdf.save()
@@ -217,11 +228,18 @@ class InvoiceCanvas {
   private readonly pdf: PDFDocument
   private readonly fonts: { regular: PDFFont; bold: PDFFont }
   private readonly orderNumber: string
+  private readonly logo: PDFImage | null
 
-  constructor(pdf: PDFDocument, fonts: { regular: PDFFont; bold: PDFFont }, orderNumber: string) {
+  constructor(
+    pdf: PDFDocument,
+    fonts: { regular: PDFFont; bold: PDFFont },
+    orderNumber: string,
+    logo: PDFImage | null,
+  ) {
     this.pdf = pdf
     this.fonts = fonts
     this.orderNumber = orderNumber
+    this.logo = logo
     this.page = pdf.addPage([PAGE_W, PAGE_H])
   }
 
@@ -238,16 +256,36 @@ class InvoiceCanvas {
   private drawMasthead() {
     this.page.drawRectangle({ x: 0, y: PAGE_H - 78, width: PAGE_W, height: 78, color: INK })
     this.page.drawRectangle({ x: 0, y: PAGE_H - 84, width: PAGE_W, height: 6, color: RED })
-    this.page.drawText(COMPANY.tradingName.toUpperCase(), {
-      x: MARGIN,
-      y: PAGE_H - 40,
-      size: 18,
+    const mark = 42
+    let textX = MARGIN
+    if (this.logo) {
+      this.page.drawImage(this.logo, {
+        x: MARGIN,
+        y: PAGE_H - 18 - mark,
+        width: mark,
+        height: mark,
+      })
+      textX = MARGIN + mark + 10
+    }
+    const tires = "TIRES"
+    const shop = "SHOP"
+    this.page.drawText(tires, {
+      x: textX,
+      y: PAGE_H - 38,
+      size: 16,
       font: this.fonts.bold,
       color: WHITE,
     })
+    this.page.drawText(shop, {
+      x: textX + this.fonts.bold.widthOfTextAtSize(tires, 16),
+      y: PAGE_H - 38,
+      size: 16,
+      font: this.fonts.bold,
+      color: RED,
+    })
     this.page.drawText(COMPANY.domain, {
-      x: MARGIN,
-      y: PAGE_H - 58,
+      x: textX,
+      y: PAGE_H - 56,
       size: 9,
       font: this.fonts.regular,
       color: rgb(0.82, 0.8, 0.78),
