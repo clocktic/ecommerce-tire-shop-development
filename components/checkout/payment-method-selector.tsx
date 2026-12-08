@@ -17,6 +17,12 @@ import {
   type ManualTransferMethod,
   type ManualTransferSettings,
 } from "@/lib/payments/manual-transfers-types"
+import { Badge } from "@/components/ui/badge"
+import { Separator } from "@/components/ui/separator"
+import {
+  TRANSFER_METHOD_VISUALS,
+  TransferMethodIcon,
+} from "@/components/ui/transfer-method-icon"
 import { cn } from "@/lib/utils"
 
 export type PaymentChoice =
@@ -802,6 +808,15 @@ export function PaymentMethodSelector({
         {!isUs && cardBlock}
         {enabledManualMethods.length > 0 && (
           <div className="flex flex-col gap-2.5 pt-1">
+            {(showAuthorizeNet || showPayPal || showSquare || showZen || showNgenius || showCard || showSepa) && (
+              <div className="flex items-center gap-2.5 py-1">
+                <Separator className="flex-1" />
+                <span className="font-mono text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
+                  Bank &amp; Instant Transfers
+                </span>
+                <Separator className="flex-1" />
+              </div>
+            )}
             {effectiveManual.checkoutNotice && (
               <p className="rounded-md border border-border/80 bg-muted/40 px-3 py-2 text-xs leading-relaxed text-muted-foreground">
                 {effectiveManual.checkoutNotice}
@@ -811,30 +826,25 @@ export function PaymentMethodSelector({
               const methodChoice = `manual_${method}` as PaymentChoice
               const selected = choice === methodChoice
               const info = manualCopy.methods[method]
-              const badgeColor =
-                method === "zelle"
-                  ? "bg-[#6D1ED4] text-white"
-                  : method === "wire"
-                    ? "bg-[#11171F] text-white dark:bg-foreground dark:text-background"
-                    : "bg-[#0B5FFF] text-white"
+              const visual = TRANSFER_METHOD_VISUALS[method]
               return (
                 <div
                   key={methodChoice}
                   className={cn(
-                    "rounded-lg border transition-colors",
+                    "overflow-hidden rounded-lg border transition-all",
                     selected
                       ? "border-primary/80 bg-muted/70 shadow-[0_0_0_1px_rgba(220,38,38,0.25)]"
-                      : "border-border bg-muted/35 hover:border-border/80",
+                      : "border-border bg-muted/35 hover:border-foreground/30 hover:bg-muted/50",
                   )}
                 >
                   <button
                     type="button"
                     onClick={() => setChoice(methodChoice)}
-                    className="flex w-full items-start gap-2.5 p-3 text-left sm:gap-3 sm:p-3.5"
+                    className="flex w-full items-start gap-3 p-3.5 text-left"
                   >
                     <span
                       className={cn(
-                        "mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full border",
+                        "mt-2.5 flex size-4 shrink-0 items-center justify-center rounded-full border transition-colors",
                         selected
                           ? "border-primary bg-primary text-primary-foreground"
                           : "border-muted-foreground/50",
@@ -843,34 +853,47 @@ export function PaymentMethodSelector({
                     >
                       {selected && <span className="size-1.5 rounded-full bg-white" />}
                     </span>
+                    <TransferMethodIcon method={method} size="md" className="mt-0.5" />
                     <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-                      <span className="text-sm font-semibold leading-snug text-foreground">
-                        {info.title}
-                      </span>
-                      <div className="flex flex-wrap items-center gap-1">
-                        <span
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-sm font-semibold leading-snug text-foreground">
+                          {info.title}
+                        </span>
+                        <Badge
+                          variant="outline"
+                          className="border-emerald-500/40 bg-emerald-500/10 px-1.5 py-0 font-mono text-[10px] font-semibold text-emerald-700 dark:text-emerald-400"
+                        >
+                          {visual.feeLabel}
+                        </Badge>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <Badge
+                          variant="secondary"
                           className={cn(
-                            "rounded px-1.5 py-0.5 font-mono text-[10px] font-bold tracking-tight",
-                            badgeColor,
+                            "rounded px-1.5 py-0 font-mono text-[10px] font-bold tracking-tight",
+                            visual.accentPillClass,
                           )}
                         >
                           {info.badge}
-                        </span>
-                        <span className="rounded border border-border/80 bg-background/80 px-1.5 py-0.5 font-mono text-[10px] font-semibold tracking-tight text-foreground">
-                          Direct Transfer
-                        </span>
-                        <span className="rounded border border-emerald-500/40 bg-emerald-500/10 px-1.5 py-0.5 font-mono text-[10px] font-semibold tracking-tight text-emerald-700 dark:text-emerald-400">
-                          0% Fee
+                        </Badge>
+                        <Badge
+                          variant="outline"
+                          className="rounded bg-background/80 px-1.5 py-0 font-mono text-[10px] font-medium text-muted-foreground"
+                        >
+                          {visual.speedLabel}
+                        </Badge>
+                        <span className="font-mono text-[10px] text-muted-foreground">
+                          {visual.networkLabel}
                         </span>
                       </div>
-                      <p className="text-xs leading-snug text-muted-foreground">
+                      <p className="text-xs leading-relaxed text-muted-foreground">
                         {info.description}
                       </p>
                     </div>
                   </button>
 
                   {selected && manualTransferAction && (
-                    <div className="flex flex-col gap-3 border-t border-border/60 px-3 pt-3 pb-3 sm:px-3.5 sm:pb-3.5">
+                    <div className="flex flex-col gap-3 border-t border-border/60 bg-background/60 px-3.5 pt-3.5 pb-3.5">
                       {manualTransferAction(method)}
                     </div>
                   )}

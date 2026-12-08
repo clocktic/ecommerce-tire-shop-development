@@ -323,11 +323,37 @@ export function CheckoutForm({
           choice={paymentChoice}
           onChoiceChange={setPaymentChoice}
           manualTransferAction={(method) => (
-            <div className="flex flex-col gap-3">
+            <div className="flex flex-col gap-3.5">
+              <ol className="grid grid-cols-3 gap-2 rounded-md border border-border/80 bg-card p-2.5 text-[11px]">
+                <li className="flex flex-col gap-0.5">
+                  <span className="font-mono text-[10px] font-bold uppercase text-primary">
+                    Step 1
+                  </span>
+                  <span className="font-medium leading-tight text-foreground">
+                    Reserve order
+                  </span>
+                </li>
+                <li className="flex flex-col gap-0.5 border-l border-border/70 pl-2">
+                  <span className="font-mono text-[10px] font-bold uppercase text-muted-foreground">
+                    Step 2
+                  </span>
+                  <span className="font-medium leading-tight text-foreground">
+                    Get bank details
+                  </span>
+                </li>
+                <li className="flex flex-col gap-0.5 border-l border-border/70 pl-2">
+                  <span className="font-mono text-[10px] font-bold uppercase text-muted-foreground">
+                    Step 3
+                  </span>
+                  <span className="font-medium leading-tight text-foreground">
+                    Transfer &amp; ship
+                  </span>
+                </li>
+              </ol>
               <p className="text-xs leading-relaxed text-muted-foreground">
                 {manualCopy.howItWorks}
               </p>
-              <div className="flex flex-col gap-1">
+              <div className="flex flex-col gap-1.5">
                 <label
                   htmlFor={`manual-note-${method}`}
                   className="font-mono text-[10px] font-semibold uppercase tracking-wider text-muted-foreground"
@@ -341,12 +367,15 @@ export function CheckoutForm({
                   onChange={(e) => setManualTransferNote(e.target.value)}
                   placeholder={manualCopy.notePlaceholder}
                   maxLength={300}
-                  className="h-10 w-full rounded-md border border-border bg-background px-3 text-sm"
+                  className="h-10 w-full rounded-md border border-border bg-background px-3 text-sm transition-colors focus:border-primary focus:outline-none"
                 />
               </div>
               <PayButton pending={pending}>
                 {pending ? x.checkout.placing : manualCopy.methods[method].cta}
               </PayButton>
+              <p className="text-center font-mono text-[10px] tracking-tight text-muted-foreground">
+                Verified bank-to-bank settlement · Inventory reserved while details are issued
+              </p>
             </div>
           )}
           authorizenetAction={
