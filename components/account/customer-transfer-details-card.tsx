@@ -17,6 +17,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Separator } from "@/components/ui/separator"
 import {
+  SupportedBanksStrip,
   TRANSFER_METHOD_VISUALS,
   TransferMethodIcon,
 } from "@/components/ui/transfer-method-icon"
@@ -194,6 +195,7 @@ export function CustomerTransferDetailsCard({
             <span className="font-mono text-[11px] text-muted-foreground">
               {visual.networkLabel} · {visual.speedLabel}
             </span>
+            <SupportedBanksStrip method={request.method} className="pt-1" />
           </div>
         </div>
 

@@ -2,20 +2,91 @@ import type { ManualTransferMethod } from "@/lib/payments/manual-transfers-types
 import { cn } from "@/lib/utils"
 
 /**
- * Authentic Zelle brand mark sourced from theSVG.org (slug: "zelle").
- * Review Zelle's trademark guidelines for commercial usage.
+ * Authentic brand marks sourced from theSVG.org (saved locally in /public/icons/payments/).
+ * Review each brand's trademark policy for commercial usage.
  */
-export function ZelleBrandMark({ className }: { className?: string }) {
+export type PaymentBrandSlug =
+  | "visa"
+  | "mastercard"
+  | "american-express"
+  | "discover"
+  | "apple-pay"
+  | "google-pay"
+  | "sepa"
+  | "zelle"
+  | "chase"
+  | "bank-of-america"
+  | "wells-fargo"
+
+const BRAND_META: Record<PaymentBrandSlug, { label: string; imgClass: string }> = {
+  visa: { label: "Visa", imgClass: "h-4 w-7 object-contain" },
+  mastercard: { label: "Mastercard", imgClass: "h-4 w-6 object-contain" },
+  "american-express": { label: "American Express", imgClass: "h-4 w-6 object-contain" },
+  discover: { label: "Discover", imgClass: "h-4 w-7 object-contain" },
+  "apple-pay": { label: "Apple Pay", imgClass: "h-4 w-7 object-contain" },
+  "google-pay": { label: "Google Pay", imgClass: "h-4 w-7 object-contain" },
+  sepa: { label: "SEPA", imgClass: "h-4 w-7 object-contain" },
+  zelle: { label: "Zelle", imgClass: "size-3.5 object-contain" },
+  chase: { label: "Chase", imgClass: "size-3.5 object-contain" },
+  "bank-of-america": { label: "Bank of America", imgClass: "size-4 object-contain" },
+  "wells-fargo": { label: "Wells Fargo", imgClass: "size-3.5 object-contain" },
+}
+
+export function BrandLogoPill({
+  slug,
+  showLabel = false,
+  className,
+}: {
+  slug: PaymentBrandSlug
+  showLabel?: boolean
+  className?: string
+}) {
+  const meta = BRAND_META[slug]
   return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="currentColor"
-      role="img"
-      aria-label="Zelle"
-      className={cn("shrink-0", className)}
+    <span
+      title={meta.label}
+      className={cn(
+        "inline-flex h-6 items-center justify-center gap-1 rounded border border-border/80 bg-white px-1.5 shadow-2xs",
+        className,
+      )}
     >
-      <path d="M13.559 24h-2.841a.483.483 0 0 1-.483-.483v-2.765H5.638a.667.667 0 0 1-.666-.666v-2.234a.67.67 0 0 1 .142-.412l8.139-10.382h-7.25a.667.667 0 0 1-.667-.667V3.914c0-.367.299-.666.666-.666h4.23V.483c0-.266.217-.483.483-.483h2.841c.266 0 .483.217.483.483v2.765h4.323c.367 0 .666.299.666.666v2.137a.67.67 0 0 1-.141.41l-8.19 10.481h7.665c.367 0 .666.299.666.666v2.477a.667.667 0 0 1-.666.667h-4.32v2.765a.483.483 0 0 1-.483.483Z" />
-    </svg>
+      <img
+        src={`/icons/payments/${slug}.svg`}
+        alt={meta.label}
+        className={meta.imgClass}
+        loading="lazy"
+        decoding="async"
+      />
+      {showLabel && (
+        <span className="font-sans text-[10px] font-semibold tracking-tight text-slate-800">
+          {meta.label}
+        </span>
+      )}
+    </span>
+  )
+}
+
+export function SupportedBanksStrip({
+  method,
+  className,
+}: {
+  method: ManualTransferMethod
+  className?: string
+}) {
+  const suffix =
+    method === "zelle"
+      ? "& 2,200+ US banks"
+      : method === "wire"
+        ? "& global SWIFT banks"
+        : "& all US checking accounts"
+
+  return (
+    <div className={cn("flex flex-wrap items-center gap-1.5", className)}>
+      <BrandLogoPill slug="chase" showLabel className="h-5 px-1.5" />
+      <BrandLogoPill slug="bank-of-america" showLabel className="h-5 px-1.5" />
+      <BrandLogoPill slug="wells-fargo" showLabel className="h-5 px-1.5" />
+      <span className="font-mono text-[10px] text-muted-foreground">{suffix}</span>
+    </div>
   )
 }
 
@@ -40,12 +111,7 @@ export function AchNetworkMark({ className }: { className?: string }) {
         strokeWidth="1.8"
         strokeLinecap="round"
       />
-      <path
-        d="M3 19.5h18"
-        stroke="currentColor"
-        strokeWidth="1.8"
-        strokeLinecap="round"
-      />
+      <path d="M3 19.5h18" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
     </svg>
   )
 }
@@ -62,7 +128,12 @@ export function WireNetworkMark({ className }: { className?: string }) {
       <circle cx="12" cy="12" r="8.5" stroke="currentColor" strokeWidth="1.7" />
       <ellipse cx="12" cy="12" rx="3.8" ry="8.5" stroke="currentColor" strokeWidth="1.5" />
       <path d="M3.8 12h16.4" stroke="currentColor" strokeWidth="1.5" />
-      <path d="M5.2 8.2h13.6M5.2 15.8h13.6" stroke="currentColor" strokeWidth="1.3" opacity="0.85" />
+      <path
+        d="M5.2 8.2h13.6M5.2 15.8h13.6"
+        stroke="currentColor"
+        strokeWidth="1.3"
+        opacity="0.85"
+      />
     </svg>
   )
 }
@@ -81,12 +152,12 @@ export const TRANSFER_METHOD_VISUALS: Record<
     speedLabel: "Instant",
     networkLabel: "Zelle Network",
     feeLabel: "$0 Fee",
-    tileClass: "bg-[#6D1ED4] text-white shadow-xs",
+    tileClass: "border border-[#6D1ED4]/25 bg-white text-[#6D1ED4] shadow-xs",
     accentPillClass: "bg-[#6D1ED4] text-white border-transparent",
   },
   ach: {
     speedLabel: "1–3 Business Days",
-    networkLabel: "US ACH / Routing",
+    networkLabel: "US ACH / NACHA",
     feeLabel: "$0 Fee",
     tileClass: "bg-[#0B3D91] text-white shadow-xs",
     accentPillClass: "bg-[#0B3D91] text-white border-transparent",
@@ -116,9 +187,7 @@ export function TransferMethodIcon({
         ? "size-11 rounded-lg"
         : "size-9 rounded-lg"
 
-  const iconSize =
-    size === "sm" ? "size-4" : size === "lg" ? "size-5" : "size-4"
-
+  const iconSize = size === "sm" ? "size-4" : size === "lg" ? "size-6" : "size-5"
   const visual = TRANSFER_METHOD_VISUALS[method]
 
   return (
@@ -129,10 +198,13 @@ export function TransferMethodIcon({
         visual.tileClass,
         className,
       )}
-      aria-hidden="true"
     >
       {method === "zelle" ? (
-        <ZelleBrandMark className={iconSize} />
+        <img
+          src="/icons/payments/zelle.svg"
+          alt="Zelle"
+          className={cn(iconSize, "object-contain")}
+        />
       ) : method === "wire" ? (
         <WireNetworkMark className={iconSize} />
       ) : (

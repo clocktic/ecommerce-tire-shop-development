@@ -20,6 +20,8 @@ import {
 import { Badge } from "@/components/ui/badge"
 import { Separator } from "@/components/ui/separator"
 import {
+  BrandLogoPill,
+  SupportedBanksStrip,
   TRANSFER_METHOD_VISUALS,
   TransferMethodIcon,
 } from "@/components/ui/transfer-method-icon"
@@ -522,25 +524,13 @@ export function PaymentMethodSelector({
           <span className="text-sm font-semibold leading-snug text-foreground">
             {c.squareTitle}
           </span>
-          <div className="flex flex-wrap items-center gap-1">
-            <span className="rounded border border-border/80 bg-background/80 px-1.5 py-0.5 font-mono text-[10px] font-bold tracking-tight text-foreground">
-              VISA
-            </span>
-            <span className="rounded border border-border/80 bg-background/80 px-1.5 py-0.5 font-mono text-[10px] font-bold tracking-tight text-foreground">
-              MC
-            </span>
-            <span className="rounded border border-border/80 bg-background/80 px-1.5 py-0.5 font-mono text-[10px] font-bold tracking-tight text-foreground">
-              AMEX
-            </span>
-            <span className="rounded border border-border/80 bg-background/80 px-1.5 py-0.5 font-mono text-[10px] font-bold tracking-tight text-foreground">
-              Discover
-            </span>
-            <span className="rounded border border-border/80 bg-background/80 px-1.5 py-0.5 font-mono text-[10px] font-semibold tracking-tight text-foreground">
-              Apple Pay
-            </span>
-            <span className="rounded border border-border/80 bg-background/80 px-1.5 py-0.5 font-mono text-[10px] font-semibold tracking-tight text-foreground">
-              G Pay
-            </span>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <BrandLogoPill slug="visa" />
+            <BrandLogoPill slug="mastercard" />
+            <BrandLogoPill slug="american-express" />
+            <BrandLogoPill slug="discover" />
+            <BrandLogoPill slug="apple-pay" />
+            <BrandLogoPill slug="google-pay" />
             <span className="rounded bg-[#00D632] px-1.5 py-0.5 font-mono text-[10px] font-extrabold tracking-tight text-black">
               Cash App
             </span>
@@ -595,19 +585,11 @@ export function PaymentMethodSelector({
           <span className="text-sm font-semibold leading-snug text-foreground">
             {c.authorizenetTitle}
           </span>
-          <div className="flex flex-wrap items-center gap-1">
-            <span className="rounded border border-border/80 bg-background/80 px-1.5 py-0.5 font-mono text-[10px] font-bold tracking-tight text-foreground">
-              VISA
-            </span>
-            <span className="rounded border border-border/80 bg-background/80 px-1.5 py-0.5 font-mono text-[10px] font-bold tracking-tight text-foreground">
-              Mastercard
-            </span>
-            <span className="rounded border border-border/80 bg-background/80 px-1.5 py-0.5 font-mono text-[10px] font-bold tracking-tight text-foreground">
-              AMEX
-            </span>
-            <span className="rounded border border-border/80 bg-background/80 px-1.5 py-0.5 font-mono text-[10px] font-bold tracking-tight text-foreground">
-              Discover
-            </span>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <BrandLogoPill slug="visa" />
+            <BrandLogoPill slug="mastercard" />
+            <BrandLogoPill slug="american-express" />
+            <BrandLogoPill slug="discover" />
             <span className="rounded border border-border/80 bg-background/80 px-1.5 py-0.5 font-mono text-[10px] font-semibold tracking-tight text-muted-foreground">
               256-bit SSL
             </span>
@@ -889,6 +871,7 @@ export function PaymentMethodSelector({
                       <p className="text-xs leading-relaxed text-muted-foreground">
                         {info.description}
                       </p>
+                      <SupportedBanksStrip method={method} className="pt-0.5" />
                     </div>
                   </button>
 
