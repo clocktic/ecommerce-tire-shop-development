@@ -62,12 +62,12 @@ export function CheckoutForm({
       ? (`manual_${enabledManualMethods[0]}` as PaymentChoice)
       : null
   const initialChoice: PaymentChoice =
-    isMethodEnabledForMarket(paymentSettings, "authorizenet", market)
-      ? "authorizenet"
-      : market === "eu"
-        ? isMethodEnabledForMarket(paymentSettings, "ngenius", "eu")
-          ? "ngenius"
-          : isMethodEnabledForMarket(paymentSettings, "paypal", "eu")
+    market === "eu" && isMethodEnabledForMarket(paymentSettings, "ngenius", "eu")
+      ? "ngenius"
+      : isMethodEnabledForMarket(paymentSettings, "authorizenet", market)
+        ? "authorizenet"
+        : market === "eu"
+          ? isMethodEnabledForMarket(paymentSettings, "paypal", "eu")
             ? "paypal"
             : isMethodEnabledForMarket(paymentSettings, "shopify", "eu")
               ? "card"
@@ -492,10 +492,10 @@ export function CheckoutForm({
               disabled={pending}
               validateBeforeApplePay={() => Boolean(formRef.current?.reportValidity())}
               onFallbackToCard={
-                isMethodEnabledForMarket(paymentSettings, "authorizenet", market)
-                  ? () => setPaymentChoice("authorizenet")
-                  : isEu && isMethodEnabledForMarket(paymentSettings, "ngenius", "eu")
-                    ? () => setPaymentChoice("ngenius")
+                isEu && isMethodEnabledForMarket(paymentSettings, "ngenius", "eu")
+                  ? () => setPaymentChoice("ngenius")
+                  : isMethodEnabledForMarket(paymentSettings, "authorizenet", market)
+                    ? () => setPaymentChoice("authorizenet")
                     : !isEu && isMethodEnabledForMarket(paymentSettings, "square", "us")
                       ? () => setPaymentChoice("square")
                       : !isEu && isMethodEnabledForMarket(paymentSettings, "zen", "us")

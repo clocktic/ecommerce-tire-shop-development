@@ -59,18 +59,18 @@ const US_METHODS: MethodItem[] = [
 
 const EU_METHODS: MethodItem[] = [
   {
-    key: "authorizenetEu",
-    provider: "authorizenet",
-    title: "Authorize.net (Карта)",
-    description: "Защищённая платёжная страница Authorize.net Accept Hosted (VISA, Mastercard, AMEX, Discover).",
-    badges: ["VISA", "Mastercard", "AMEX", "Discover"],
-  },
-  {
     key: "ngeniusEu",
     provider: "ngenius",
     title: "N-Genius (Карта)",
     description: "Основной карточный эквайринг для Европы (VISA, Mastercard, EUR).",
     badges: ["VISA", "Mastercard", "EUR"],
+  },
+  {
+    key: "authorizenetEu",
+    provider: "authorizenet",
+    title: "Authorize.net (Карта)",
+    description: "Защищённая платёжная страница Authorize.net Accept Hosted (VISA, Mastercard, AMEX, Discover).",
+    badges: ["VISA", "Mastercard", "AMEX", "Discover"],
   },
   {
     key: "paypalEu",
