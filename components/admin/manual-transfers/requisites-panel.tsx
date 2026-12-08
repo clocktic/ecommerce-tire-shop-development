@@ -20,8 +20,8 @@ import type { UpsertRequisiteInput } from "@/lib/payments/manual-transfers"
 import {
   formatRequisiteFieldsForDisplay,
   MANUAL_METHOD_ADMIN_LABELS,
-  MANUAL_TRANSFER_METHODS,
-  type ManualTransferMethod,
+  BANK_TRANSFER_METHODS,
+  type BankTransferMethod,
   type ManualTransferRequisite,
 } from "@/lib/payments/manual-transfers-types"
 import { cn } from "@/lib/utils"
@@ -70,7 +70,7 @@ export function RequisitesPanel({
     (r) => filterMethod === "all" || r.method === filterMethod,
   )
 
-  const openCreate = (method: ManualTransferMethod = "ach") => {
+  const openCreate = (method: BankTransferMethod = "ach") => {
     setEditingId(null)
     setForm({
       ...EMPTY_FORM,
@@ -200,7 +200,7 @@ export function RequisitesPanel({
           >
             Все ({requisites.length})
           </button>
-          {MANUAL_TRANSFER_METHODS.map((m) => (
+          {BANK_TRANSFER_METHODS.map((m) => (
             <button
               key={m}
               type="button"
@@ -278,10 +278,10 @@ export function RequisitesPanel({
               <label className="text-xs font-semibold text-muted-foreground">Метод</label>
               <select
                 value={form.method}
-                onChange={(e) => setField("method", e.target.value as ManualTransferMethod)}
+                onChange={(e) => setField("method", e.target.value as BankTransferMethod)}
                 className="h-10 rounded-md border border-border bg-background px-3 text-sm font-medium"
               >
-                {MANUAL_TRANSFER_METHODS.map((m) => (
+                {BANK_TRANSFER_METHODS.map((m) => (
                   <option key={m} value={m}>
                     {MANUAL_METHOD_ADMIN_LABELS[m]}
                   </option>

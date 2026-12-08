@@ -56,6 +56,7 @@ export async function sendMail(input: {
   template?: ServiceEmailTemplateId
   store?: Store
   details?: EmailDetails
+  attachments?: { filename: string; content: Buffer; contentType: string }[]
 }): Promise<boolean> {
   const mailer = transport()
   const cfg = getSmtpConfig()
@@ -80,7 +81,15 @@ export async function sendMail(input: {
       subject: input.subject,
       text,
       html,
-      attachments: emailAssetAttachments(assetIds),
+      attachments: [
+        ...emailAssetAttachments(assetIds),
+        ...(input.attachments ?? []).map((file) => ({
+          filename: file.filename,
+          content: file.content,
+          contentType: file.contentType,
+          contentDisposition: "attachment" as const,
+        })),
+      ],
       disableFileAccess: true,
       disableUrlAccess: true,
     })

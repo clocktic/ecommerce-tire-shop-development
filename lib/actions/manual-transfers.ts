@@ -8,6 +8,7 @@ import {
   getPendingManualTransferCount,
   markManualTransferReportedByCustomer,
   sendManualTransferDetails,
+  sendPaymentLink,
   updateManualTransferRequest,
   updateManualTransferRequisite,
   updateManualTransferSettings,
@@ -120,6 +121,35 @@ export async function sendTransferDetailsAction(input: {
     return {
       ok: false,
       error: err instanceof Error ? err.message : "Не удалось отправить реквизиты",
+    }
+  }
+}
+
+export async function sendPaymentLinkAction(input: {
+  requestId: string
+  paymentLinkUrl: string
+  paymentInstructions?: string | null
+  adminNotes?: string | null
+}): Promise<ManualActionResult<{ emailSent: boolean; request: ManualTransferRequestDTO }>> {
+  await requireAdmin()
+  try {
+    const result = await sendPaymentLink(input)
+    if (!result.ok) return result
+    revalidatePath("/admin/transfers")
+    revalidatePath("/admin/orders")
+    revalidatePath("/[market]/[lang]/account", "page")
+    revalidatePath("/[market]/[lang]/order/[number]", "page")
+    return {
+      ok: true,
+      data: { emailSent: result.emailSent, request: result.request },
+      message: result.emailSent
+        ? "Payment Link отправлен клиенту на email и сохранён в личном кабинете"
+        : "Payment Link сохранён в личном кабинете, но email не отправлен (проверьте SMTP)",
+    }
+  } catch (err) {
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : "Не удалось отправить Payment Link",
     }
   }
 }

@@ -13,6 +13,8 @@ import {
   type ManualTransferRequisiteRow,
 } from "@/lib/db/schema"
 import { sendMail, sendStoreInboxMail } from "@/lib/email"
+import { tryInvoiceAttachmentForOrder } from "@/lib/invoices/for-order"
+import { invoiceEmailNote } from "@/lib/invoices/pdf"
 import { emailCopy, emailStore } from "@/lib/email-templates"
 import { localeMeta } from "@/lib/i18n/config"
 import { newId } from "@/lib/ids"
@@ -22,10 +24,13 @@ import {
   DEFAULT_MANUAL_TRANSFER_SETTINGS,
   formatRequisiteFieldsForDisplay,
   getManualTransferCopy,
+  isBankTransferMethod,
   isManualTransferMethod,
+  parsePaymentLinkUrl,
   isManualTransferStatus,
   MANUAL_METHOD_ADMIN_LABELS,
   MANUAL_STATUS_ADMIN_LABELS,
+  type BankTransferMethod,
   type ManualRequisiteSnapshot,
   type ManualTransferHistoryEvent,
   type ManualTransferMethod,
@@ -47,7 +52,7 @@ function cleanOpt(value: unknown, max = 500): string | null {
 function toRequisiteDTO(row: ManualTransferRequisiteRow): ManualTransferRequisite {
   return {
     id: row.id,
-    method: isManualTransferMethod(row.method) ? row.method : "ach",
+    method: isBankTransferMethod(row.method) ? row.method : "ach",
     label: row.label,
     market: row.market === "us" || row.market === "eu" ? row.market : "all",
     currency: row.currency,
@@ -91,6 +96,7 @@ function toRequestDTO(row: ManualTransferRequestRow): ManualTransferRequestDTO {
     requisiteId: row.requisiteId,
     requisiteSnapshot: row.requisiteSnapshot ?? null,
     paymentReference: row.paymentReference,
+    paymentLinkUrl: row.paymentLinkUrl ?? null,
     paymentInstructions: row.paymentInstructions,
     detailsSentAt: row.detailsSentAt ? row.detailsSentAt.toISOString() : null,
     detailsSentCount: row.detailsSentCount,
@@ -122,6 +128,7 @@ export async function getManualTransferSettings(): Promise<ManualTransferSetting
       achEnabled: row.achEnabled,
       zelleEnabled: row.zelleEnabled,
       wireEnabled: row.wireEnabled,
+      paymentLinkEnabled: row.paymentLinkEnabled,
       checkoutTitle: row.checkoutTitle,
       checkoutNotice: row.checkoutNotice,
     }
@@ -141,6 +148,7 @@ export async function updateManualTransferSettings(
     achEnabled: Boolean(next.achEnabled),
     zelleEnabled: Boolean(next.zelleEnabled),
     wireEnabled: Boolean(next.wireEnabled),
+    paymentLinkEnabled: Boolean(next.paymentLinkEnabled),
     checkoutTitle: cleanOpt(next.checkoutTitle, 140),
     checkoutNotice: cleanOpt(next.checkoutNotice, 500),
     updatedAt: new Date(),
@@ -158,6 +166,7 @@ export async function updateManualTransferSettings(
         achEnabled: payload.achEnabled,
         zelleEnabled: payload.zelleEnabled,
         wireEnabled: payload.wireEnabled,
+        paymentLinkEnabled: payload.paymentLinkEnabled,
         checkoutTitle: payload.checkoutTitle,
         checkoutNotice: payload.checkoutNotice,
         updatedAt: payload.updatedAt,
@@ -171,6 +180,7 @@ export async function updateManualTransferSettings(
     achEnabled: payload.achEnabled,
     zelleEnabled: payload.zelleEnabled,
     wireEnabled: payload.wireEnabled,
+    paymentLinkEnabled: payload.paymentLinkEnabled,
     checkoutTitle: payload.checkoutTitle,
     checkoutNotice: payload.checkoutNotice,
   }
@@ -195,7 +205,7 @@ export async function listManualTransferRequisites(): Promise<ManualTransferRequ
 }
 
 export interface UpsertRequisiteInput {
-  method: ManualTransferMethod
+  method: BankTransferMethod
   label: string
   market: "all" | "us" | "eu"
   currency: string
@@ -219,7 +229,7 @@ export interface UpsertRequisiteInput {
 export async function createManualTransferRequisite(
   input: UpsertRequisiteInput,
 ): Promise<ManualTransferRequisite> {
-  if (!isManualTransferMethod(input.method)) {
+  if (!isBankTransferMethod(input.method)) {
     throw new Error("Неверный метод перевода")
   }
   const label = cleanOpt(input.label, 120)
@@ -271,7 +281,7 @@ export async function updateManualTransferRequisite(
   id: string,
   input: UpsertRequisiteInput,
 ): Promise<ManualTransferRequisite> {
-  if (!isManualTransferMethod(input.method)) {
+  if (!isBankTransferMethod(input.method)) {
     throw new Error("Неверный метод перевода")
   }
   const label = cleanOpt(input.label, 120)
@@ -582,6 +592,22 @@ export async function sendManualTransferDetails(input: {
     ? `${base}/account`
     : `${base}/order/${encodeURIComponent(reqRow.orderNumber)}`
 
+  const invoiceAttachment = await tryInvoiceAttachmentForOrder(
+    reqRow.orderId,
+    {
+      method,
+      status: reqRow.status === "paid" ? "paid" : "details_sent",
+      reference,
+      instructions,
+      paymentLinkUrl: null,
+      fields,
+    },
+    {
+      name: reqRow.customerName,
+      email: reqRow.customerEmail,
+      phone: reqRow.customerPhone,
+    },
+  )
   const emailSent = await sendMail({
     to: reqRow.customerEmail,
     template: "order",
@@ -590,7 +616,9 @@ export async function sendManualTransferDetails(input: {
     paragraphs: [
       `${reqRow.customerName}, ${t.sentBoxBody}`,
       t.viewDetailsInAccount,
+      invoiceEmailNote(store.lang),
     ],
+    attachments: invoiceAttachment ? [invoiceAttachment] : undefined,
     details: {
       orderNumber: reqRow.orderNumber,
       bankTransfer: {
@@ -609,6 +637,112 @@ export async function sendManualTransferDetails(input: {
       href: ctaHref,
     },
     signoff: c.footer,
+    copyStoreInbox: true,
+  })
+
+  return { ok: true, emailSent, request: toRequestDTO(updated) }
+}
+
+export async function sendPaymentLink(input: {
+  requestId: string
+  paymentLinkUrl: string
+  paymentInstructions?: string | null
+  adminNotes?: string | null
+}): Promise<{ ok: true; emailSent: boolean; request: ManualTransferRequestDTO } | { ok: false; error: string }> {
+  const paymentLinkUrl = parsePaymentLinkUrl(input.paymentLinkUrl)
+  if (!paymentLinkUrl) {
+    return { ok: false, error: "Укажите корректную HTTPS-ссылку на оплату" }
+  }
+
+  const [reqRow] = await db
+    .select()
+    .from(manualTransferRequests)
+    .where(eq(manualTransferRequests.id, input.requestId))
+    .limit(1)
+  if (!reqRow) return { ok: false, error: "Заявка не найдена" }
+
+  const instructions = cleanOpt(input.paymentInstructions, 3000)
+  const adminNotes =
+    input.adminNotes !== undefined ? cleanOpt(input.adminNotes, 2000) : reqRow.adminNotes
+  const now = new Date()
+  const isResend = reqRow.detailsSentCount > 0
+  const prevHistory = Array.isArray(reqRow.history) ? reqRow.history : []
+  const historyEvent: ManualTransferHistoryEvent = {
+    at: now.toISOString(),
+    type: isResend ? "details_resent" : "details_sent",
+    summary: isResend
+      ? "Payment Link отправлен повторно на email и в личный кабинет"
+      : "Payment Link отправлен клиенту на email и в личный кабинет",
+  }
+
+  const [updated] = await db
+    .update(manualTransferRequests)
+    .set({
+      method: "payment_link",
+      paymentLinkUrl,
+      paymentInstructions: instructions,
+      status: reqRow.status === "paid" ? "paid" : "details_sent",
+      detailsSentAt: now,
+      detailsSentCount: reqRow.detailsSentCount + 1,
+      adminNotes,
+      history: [...prevHistory, historyEvent],
+      updatedAt: now,
+    })
+    .where(eq(manualTransferRequests.id, reqRow.id))
+    .returning()
+
+  const store = emailStore(reqRow.market, reqRow.lang)
+  const meta = localeMeta(store)
+  const t = getManualTransferCopy(meta.content)
+  const amountFormatted = formatPrice(reqRow.amountCents, reqRow.market as Market, meta.intlLocale)
+  const methodTitle = t.methods.payment_link.title
+  const base = `${COMPANY.url.replace(/\/$/, "")}/${store.market}/${store.lang}`
+  const accountHref = reqRow.userId
+    ? `${base}/account`
+    : `${base}/order/${encodeURIComponent(reqRow.orderNumber)}`
+
+  const invoiceAttachment = await tryInvoiceAttachmentForOrder(
+    reqRow.orderId,
+    {
+      method: "payment_link",
+      status: reqRow.status === "paid" ? "paid" : "details_sent",
+      reference: reqRow.orderNumber,
+      instructions,
+      paymentLinkUrl,
+      fields: [{ label: t.paymentLinkLabel, value: paymentLinkUrl }],
+    },
+    {
+      name: reqRow.customerName,
+      email: reqRow.customerEmail,
+      phone: reqRow.customerPhone,
+    },
+  )
+  const emailSent = await sendMail({
+    to: reqRow.customerEmail,
+    template: "order",
+    store,
+    subject: `${methodTitle} — ${reqRow.orderNumber} · ${COMPANY.tradingName}`,
+    paragraphs: [
+      `${reqRow.customerName}, your payment link for order ${reqRow.orderNumber} is ready.`,
+      t.viewDetailsInAccount,
+      invoiceEmailNote(store.lang),
+    ],
+    attachments: invoiceAttachment ? [invoiceAttachment] : undefined,
+    details: {
+      orderNumber: reqRow.orderNumber,
+      bankTransfer: {
+        methodLabel: methodTitle,
+        amountFormatted,
+        reference: reqRow.orderNumber,
+        fields: [{ label: t.paymentLinkLabel, value: paymentLinkUrl }],
+        instructions,
+        amountTitle: t.amountLabel,
+        referenceTitle: "Order",
+        noteTitle: t.instructionsLabel,
+      },
+    },
+    cta: { label: t.payNowCta, href: paymentLinkUrl },
+    signoff: `${t.viewDetailsInAccount} ${accountHref}`,
     copyStoreInbox: true,
   })
 

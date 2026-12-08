@@ -8,6 +8,7 @@ import {
   ClipboardCopy,
   Clock,
   Copy,
+  ExternalLink,
   Loader2,
   RefreshCw,
   Send,
@@ -324,12 +325,32 @@ export function CustomerTransferDetailsCard({
         )}
 
         {/* Issued Transfer Requisites */}
-        {request.requisiteSnapshot && status !== "pending_details" && (
+        {(request.requisiteSnapshot || request.paymentLinkUrl) && status !== "pending_details" && (
           <div className="flex flex-col gap-4">
             {status === "details_sent" && (
               <div className="flex flex-col gap-1 text-sm">
                 <p className="font-semibold text-foreground">{t.sentBoxTitle}</p>
                 <p className="leading-relaxed text-muted-foreground">{t.sentBoxBody}</p>
+              </div>
+            )}
+
+            {request.paymentLinkUrl && (
+              <div className="flex flex-col gap-2 rounded-lg border border-primary/40 bg-primary/5 p-3.5">
+                <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-primary">
+                  {t.paymentLinkLabel}
+                </span>
+                <a
+                  href={request.paymentLinkUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex h-10 items-center justify-center gap-2 rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground hover:opacity-90"
+                >
+                  <ExternalLink className="size-4" aria-hidden="true" />
+                  {t.payNowCta}
+                </a>
+                <p className="break-all font-mono text-xs text-muted-foreground">
+                  {request.paymentLinkUrl}
+                </p>
               </div>
             )}
 
@@ -449,7 +470,9 @@ export function CustomerTransferDetailsCard({
                 <Separator />
                 <div className="flex flex-col gap-2.5">
                   <p className="text-xs font-medium text-muted-foreground">
-                    Already completed the transfer in your bank app? Let our team know so we can verify and release your order faster:
+                    {request.method === "payment_link"
+                      ? "Finished paying through the link? Let our team know so we can verify and release your order faster:"
+                      : "Already completed the transfer in your bank app? Let our team know so we can verify and release your order faster:"}
                   </p>
                   <div className="flex flex-col gap-2 sm:flex-row">
                     <input
@@ -471,7 +494,7 @@ export function CustomerTransferDetailsCard({
                       ) : (
                         <Send data-icon="inline-start" />
                       )}
-                      {t.reportSentCta}
+                      {request.method === "payment_link" ? t.reportPaidCta : t.reportSentCta}
                     </Button>
                   </div>
                   {error && <p className="text-xs text-destructive">{error}</p>}

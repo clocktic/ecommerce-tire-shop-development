@@ -73,6 +73,7 @@ export function SupportedBanksStrip({
   method: ManualTransferMethod
   className?: string
 }) {
+  if (method === "payment_link") return null
   const suffix =
     method === "zelle"
       ? "& 2,200+ US banks"
@@ -138,6 +139,25 @@ export function WireNetworkMark({ className }: { className?: string }) {
   )
 }
 
+function PaymentLinkMark({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} aria-hidden="true" fill="none">
+      <path
+        d="M10.2 13.8a4.2 4.2 0 0 0 6.3.4l2.2-2.2a4.2 4.2 0 0 0-5.9-5.9l-1.3 1.2"
+        stroke="currentColor"
+        strokeWidth="1.7"
+        strokeLinecap="round"
+      />
+      <path
+        d="M13.8 10.2a4.2 4.2 0 0 0-6.3-.4L5.3 12a4.2 4.2 0 0 0 5.9 5.9l1.2-1.2"
+        stroke="currentColor"
+        strokeWidth="1.7"
+        strokeLinecap="round"
+      />
+    </svg>
+  )
+}
+
 export const TRANSFER_METHOD_VISUALS: Record<
   ManualTransferMethod,
   {
@@ -168,6 +188,13 @@ export const TRANSFER_METHOD_VISUALS: Record<
     feeLabel: "High Limits",
     tileClass: "bg-[#141923] text-white shadow-xs",
     accentPillClass: "bg-[#141923] text-white border-transparent",
+  },
+  payment_link: {
+    speedLabel: "Pay online",
+    networkLabel: "Secure checkout link",
+    feeLabel: "Card / wallet",
+    tileClass: "bg-[#0F6E56] text-white shadow-xs",
+    accentPillClass: "bg-[#0F6E56] text-white border-transparent",
   },
 }
 
@@ -207,6 +234,8 @@ export function TransferMethodIcon({
         />
       ) : method === "wire" ? (
         <WireNetworkMark className={iconSize} />
+      ) : method === "payment_link" ? (
+        <PaymentLinkMark className={iconSize} />
       ) : (
         <AchNetworkMark className={iconSize} />
       )}
