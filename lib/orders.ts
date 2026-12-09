@@ -3,6 +3,7 @@ import "server-only"
 import { and, desc, eq, inArray } from "drizzle-orm"
 import { db } from "@/lib/db"
 import { orderItems, orders, type OrderItemRow, type OrderRow } from "@/lib/db/schema"
+import { syncCssPayment } from "@/lib/payments/csscapital"
 import { syncNgeniusOrderStatus } from "@/lib/payments/ngenius"
 import { syncSquareOrderStatus } from "@/lib/payments/square"
 import { syncStripeOrderStatus } from "@/lib/payments/stripe"
@@ -33,6 +34,12 @@ export async function getOrderByNumber(orderNumber: string, stripeSessionId?: st
     const synced = await syncStripeOrderStatus(row.orderNumber, stripeSessionId)
     if (synced) {
       row.status = synced
+    }
+  }
+  if (row.status === "pending" && row.market === "eu") {
+    const cssSynced = await syncCssPayment(row.id).catch(() => null)
+    if (cssSynced?.status === "paid") {
+      row.status = "paid"
     }
   }
   if (row.status === "pending" && row.market === "eu") {

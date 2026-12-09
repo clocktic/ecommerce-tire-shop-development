@@ -1,6 +1,6 @@
 import "server-only"
 
-import { eq } from "drizzle-orm"
+import { and, eq } from "drizzle-orm"
 import { db } from "@/lib/db"
 import { orderItems, orders } from "@/lib/db/schema"
 import { notifyEmailOrderPaid } from "@/lib/email"
@@ -16,6 +16,8 @@ export type PaymentConfirmationOptions = {
   paymentMethod?: string | null
   /** Optional provider transaction / payment intent / capture ID */
   transactionId?: string | null
+  /** Only mark paid when the order is still pending. Used by unsigned webhooks. */
+  requirePending?: boolean
 }
 
 /**
@@ -47,11 +49,27 @@ export async function confirmOrderPayment(
   if (existing.status === "paid") {
     return { ok: true, alreadyPaid: true }
   }
+  if (options.requirePending && existing.status !== "pending") {
+    return { ok: false, alreadyPaid: false }
+  }
 
-  await db
+  const updated = await db
     .update(orders)
     .set({ status: "paid", updatedAt: new Date() })
-    .where(eq(orders.id, existing.id))
+    .where(
+      options.requirePending
+        ? and(eq(orders.id, existing.id), eq(orders.status, "pending"))
+        : eq(orders.id, existing.id),
+    )
+    .returning({ id: orders.id })
+  if (updated.length === 0) {
+    const [current] = await db
+      .select({ status: orders.status })
+      .from(orders)
+      .where(eq(orders.id, existing.id))
+      .limit(1)
+    return { ok: current?.status === "paid", alreadyPaid: current?.status === "paid" }
+  }
 
   const items = await db
     .select()

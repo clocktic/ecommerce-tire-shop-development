@@ -3,7 +3,7 @@ import { notFound } from "next/navigation"
 import { getDictionary, parseStore, storePath } from "@/lib/i18n"
 import { Breadcrumbs } from "@/components/layout/breadcrumbs"
 import { CheckoutForm } from "@/components/checkout/checkout-form"
-import { getPaymentSettings } from "@/lib/payments/settings"
+import { getPaymentSettings, paymentSettingsForStorefront } from "@/lib/payments/settings"
 import { getManualTransferSettings } from "@/lib/payments/manual-transfers"
 
 export const dynamic = "force-dynamic"
@@ -38,7 +38,7 @@ export default async function CheckoutPage({ params }: { params: Params }) {
       />
       <h1 className="font-expanded text-4xl font-extrabold uppercase">{t.checkout.title}</h1>
       <CheckoutForm
-        paymentSettings={paymentSettings}
+        paymentSettings={paymentSettingsForStorefront(paymentSettings)}
         manualTransferSettings={manualTransferSettings}
       />
     </div>

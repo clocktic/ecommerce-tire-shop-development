@@ -59,6 +59,13 @@ const US_METHODS: MethodItem[] = [
 
 const EU_METHODS: MethodItem[] = [
   {
+    key: "csscapitalEu",
+    provider: "csscapital",
+    title: "CSS Capital (Visa / Mastercard)",
+    description: "Основная оплата картами для Европы. Покупатель переходит на защищённую страницу CSS Capital.",
+    badges: ["VISA", "Mastercard", "EUR"],
+  },
+  {
     key: "ngeniusEu",
     provider: "ngenius",
     title: "N-Genius (Карта)",

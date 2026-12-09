@@ -194,9 +194,17 @@ export const paymentMethodSettings = pgTable("payment_method_settings", {
   squareUs: boolean("square_us").notNull().default(false),
   zenUs: boolean("zen_us").notNull().default(false),
   ngeniusEu: boolean("ngenius_eu").notNull().default(true),
+  csscapitalEu: boolean("csscapital_eu").notNull().default(true),
   sepaEu: boolean("sepa_eu").notNull().default(false),
   authorizenetUs: boolean("authorizenet_us").notNull().default(true),
   authorizenetEu: boolean("authorizenet_eu").notNull().default(true),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+})
+
+export const csscapitalPayments = pgTable("csscapital_payments", {
+  orderId: text("order_id").primaryKey(),
+  paymentIds: text("payment_ids").array().notNull(),
+  lastStatus: text("last_status").notNull().default("pending"),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 })
 

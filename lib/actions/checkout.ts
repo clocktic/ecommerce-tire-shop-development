@@ -18,6 +18,8 @@ import {
   buildAuthorizeNetRedirectUrl,
   isAuthorizeNetConfigured,
 } from "@/lib/payments/authorizenet"
+import { createCssCapitalPayment, customerIp } from "@/lib/payments/csscapital"
+import { toE164 } from "@/lib/payments/csscapital-shared"
 import { createNgeniusHostedOrder } from "@/lib/payments/ngenius"
 import { buildOrderNotes, SEPA_CHECKOUT_ENABLED, SEPA_NOTE_TAG } from "@/lib/payments/sepa"
 import { createShopifyCheckoutSession } from "@/lib/payments/shopify"
@@ -62,6 +64,7 @@ export type PlaceOrderInput = {
     | "square"
     | "zen"
     | "ngenius"
+    | "csscapital"
     | "shopify"
     | "paypal"
     | "stripe"
@@ -167,6 +170,20 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResu
     return { ok: false }
   }
 
+  const wantsCssCapital = !manualMethod && input.paymentProvider === "csscapital"
+  const cssPhone = wantsCssCapital ? toE164(fields.phone, fields.country) : null
+  const cssIp = wantsCssCapital ? customerIp(reqHeaders) : null
+  if (
+    wantsCssCapital &&
+    (store.market !== "eu" ||
+      !isMethodEnabledForMarket(paymentSettings, "csscapital", "eu") ||
+      !process.env.CSSCAPITAL_API_KEY?.trim() ||
+      !cssPhone ||
+      !cssIp)
+  ) {
+    return { ok: false }
+  }
+
   const isSepa =
     !manualMethod &&
     isMethodEnabledForMarket(paymentSettings, "sepa", store.market) &&
@@ -236,11 +253,13 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResu
     !isSepa &&
     !isPayPal &&
     input.paymentProvider === "authorizenet"
+  const isCssCapital = wantsCssCapital
   const isNgenius =
     !manualMethod &&
     isMethodEnabledForMarket(paymentSettings, "ngenius", store.market) &&
     !isSepa &&
     !isAuthorizeNet &&
+    !isCssCapital &&
     (input.paymentProvider === "ngenius" || input.paymentProvider === undefined)
   const isSquare =
     !manualMethod &&
@@ -260,6 +279,8 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResu
     !isPayPal &&
     !isAuthorizeNet &&
     !isNgenius &&
+    !isCssCapital &&
+    input.paymentProvider !== "csscapital" &&
     !isSepa &&
     !isZen &&
     !isSquare
@@ -267,6 +288,10 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResu
   const authorizeNetForwardUrl = isAuthorizeNet
     ? buildAuthorizeNetRedirectUrl(orderNumber)
     : null
+
+  const cssCapitalSession = isCssCapital && cssIp
+    ? await createCssCapitalPayment(orderNumber, cssIp)
+    : ({ ok: false as const, error: "Skipped" })
 
   const ngeniusSession = isNgenius
     ? await createNgeniusHostedOrder(orderNumber)
@@ -394,7 +419,9 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResu
                 ? "Square Checkout"
                 : zenSession.ok
                   ? "Card (Zen Payments)"
-                  : ngeniusSession.ok
+                  : cssCapitalSession.ok
+                    ? "Card (CSS Capital)"
+                    : ngeniusSession.ok
                     ? "Card (N-Genius)"
                     : shopifySession.ok
                       ? "Shopify Checkout"
@@ -411,7 +438,9 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResu
               ? "Перенаправлен на оплату (Square)"
               : zenSession.ok
                 ? "Перенаправлен на оплату картой (Zen Payments)"
-                : ngeniusSession.ok
+                : cssCapitalSession.ok
+                  ? "Перенаправлен на оплату картой (CSS Capital)"
+                  : ngeniusSession.ok
                   ? "Перенаправлен на оплату картой (N-Genius)"
                   : shopifySession.ok
                     ? "Перенаправлен на оплату (Shopify Checkout)"
@@ -429,6 +458,10 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResu
 
   if (zenSession.ok) {
     return { ok: true, orderNumber, forwardUrl: zenSession.forwardUrl }
+  }
+
+  if (cssCapitalSession.ok) {
+    return { ok: true, orderNumber, forwardUrl: cssCapitalSession.forwardUrl }
   }
 
   if (ngeniusSession.ok) {

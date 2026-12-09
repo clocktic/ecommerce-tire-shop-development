@@ -32,6 +32,7 @@ export type PaymentChoice =
   | "square"
   | "zen"
   | "ngenius"
+  | "csscapital"
   | "sepa"
   | "card"
   | "paypal"
@@ -240,6 +241,55 @@ const COPY: Record<ContentLang, Copy> = {
   },
 }
 
+const CSS_COPY: Record<ContentLang, { title: string; sub: string; cta: string; note: string }> = {
+  en: {
+    title: "Visa / Mastercard",
+    sub: "Pay securely by Visa or Mastercard",
+    cta: "Pay by card",
+    note: "Redirects to the encrypted card payment page.",
+  },
+  de: {
+    title: "Visa / Mastercard",
+    sub: "Sicher mit Visa oder Mastercard bezahlen",
+    cta: "Mit Karte bezahlen",
+    note: "Leitet zur verschlüsselten Kartenzahlung weiter.",
+  },
+  fr: {
+    title: "Visa / Mastercard",
+    sub: "Payez en toute sécurité par Visa ou Mastercard",
+    cta: "Payer par carte",
+    note: "Redirige vers la page sécurisée de paiement par carte.",
+  },
+  it: {
+    title: "Visa / Mastercard",
+    sub: "Paga in sicurezza con Visa o Mastercard",
+    cta: "Paga con carta",
+    note: "Reindirizza alla pagina crittografata di pagamento con carta.",
+  },
+  es: {
+    title: "Visa / Mastercard",
+    sub: "Paga de forma segura con Visa o Mastercard",
+    cta: "Pagar con tarjeta",
+    note: "Redirige a la pasarela cifrada de pago con tarjeta.",
+  },
+  "es-419": {
+    title: "Visa / Mastercard",
+    sub: "Paga de forma segura con Visa o Mastercard",
+    cta: "Pagar con tarjeta",
+    note: "Redirige a la pasarela cifrada de pago con tarjeta.",
+  },
+  nl: {
+    title: "Visa / Mastercard",
+    sub: "Betaal veilig met Visa of Mastercard",
+    cta: "Betalen met kaart",
+    note: "Leidt door naar de versleutelde kaartbetaalpagina.",
+  },
+}
+
+export function getCssCapitalCopy(lang: string) {
+  return CSS_COPY[lang as ContentLang] ?? CSS_COPY.en
+}
+
 export function getPaymentMethodCopy(lang: string): Copy {
   return COPY[lang as ContentLang] ?? COPY.en
 }
@@ -256,6 +306,7 @@ export function PaymentMethodSelector({
   squareAction,
   zenAction,
   ngeniusAction,
+  cssCapitalAction,
   sepaAction,
   cardAction,
   paypalAction,
@@ -272,6 +323,7 @@ export function PaymentMethodSelector({
   squareAction?: React.ReactNode
   zenAction?: React.ReactNode
   ngeniusAction?: React.ReactNode
+  cssCapitalAction?: React.ReactNode
   sepaAction?: React.ReactNode
   cardAction: React.ReactNode
   paypalAction: React.ReactNode
@@ -304,6 +356,8 @@ export function PaymentMethodSelector({
     isMethodEnabledForMarket(effectiveSettings, "square", market) && Boolean(squareAction)
   const showZen =
     isMethodEnabledForMarket(effectiveSettings, "zen", market) && Boolean(zenAction)
+  const showCssCapital =
+    isMethodEnabledForMarket(effectiveSettings, "csscapital", market) && Boolean(cssCapitalAction)
   const showNgenius =
     isMethodEnabledForMarket(effectiveSettings, "ngenius", market) && Boolean(ngeniusAction)
   const showSepa =
@@ -312,7 +366,9 @@ export function PaymentMethodSelector({
     isMethodEnabledForMarket(effectiveSettings, "shopify", market) && Boolean(cardAction)
   const isUs = market === "us"
   const fallbackChoice: PaymentChoice =
-    !isUs && showNgenius
+    !isUs && showCssCapital
+      ? "csscapital"
+      : !isUs && showNgenius
       ? "ngenius"
       : showAuthorizeNet
         ? "authorizenet"
@@ -342,6 +398,8 @@ export function PaymentMethodSelector({
         ? fallbackChoice
         : rawChoice === "zen" && !showZen
           ? fallbackChoice
+          : rawChoice === "csscapital" && !showCssCapital
+            ? fallbackChoice
           : rawChoice === "ngenius" && !showNgenius
             ? fallbackChoice
             : rawChoice === "sepa" && !showSepa
@@ -364,6 +422,7 @@ export function PaymentMethodSelector({
     onChoiceChange?.(next)
   }
   const c = getPaymentMethodCopy(lang)
+  const css = getCssCapitalCopy(lang)
   const sepaCopy = getSepaCopy(lang)
   const manualCopy = getManualTransferCopy(lang)
 
@@ -689,6 +748,56 @@ export function PaymentMethodSelector({
             )}
           </div>
         )}
+        {showCssCapital && (
+          <div
+            className={cn(
+              "order-first rounded-lg border transition-colors",
+              choice === "csscapital"
+                ? "border-primary/80 bg-muted/70 shadow-[0_0_0_1px_rgba(220,38,38,0.25)]"
+                : "border-border bg-muted/35 hover:border-border/80",
+            )}
+          >
+            <button
+              type="button"
+              onClick={() => setChoice("csscapital")}
+              className="flex w-full items-start gap-2.5 p-3 text-left sm:gap-3 sm:p-3.5"
+            >
+              <span
+                className={cn(
+                  "mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full border",
+                  choice === "csscapital"
+                    ? "border-primary bg-primary text-primary-foreground"
+                    : "border-muted-foreground/50",
+                )}
+                aria-hidden="true"
+              >
+                {choice === "csscapital" && <span className="size-1.5 rounded-full bg-white" />}
+              </span>
+              <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+                <span className="text-sm font-semibold leading-snug text-foreground">
+                  {css.title}
+                </span>
+                <div className="flex flex-wrap items-center gap-1">
+                  <span className="rounded border border-border/80 bg-background/80 px-1.5 py-0.5 font-mono text-[10px] font-bold tracking-tight text-foreground">
+                    VISA
+                  </span>
+                  <span className="rounded border border-border/80 bg-background/80 px-1.5 py-0.5 font-mono text-[10px] font-bold tracking-tight text-foreground">
+                    Mastercard
+                  </span>
+                </div>
+                <p className="text-xs leading-snug text-muted-foreground">{css.sub}</p>
+              </div>
+            </button>
+            {choice === "csscapital" && (
+              <div className="flex flex-col gap-2 border-t border-border/60 px-3 pt-3 pb-3 sm:px-3.5 sm:pb-3.5">
+                {cssCapitalAction}
+                <p className="text-center text-[11px] leading-snug text-muted-foreground">
+                  {css.note}
+                </p>
+              </div>
+            )}
+          </div>
+        )}
         {showNgenius && (
           <div
             className={cn(
@@ -798,7 +907,7 @@ export function PaymentMethodSelector({
         {!isUs && cardBlock}
         {enabledManualMethods.length > 0 && (
           <div className="flex flex-col gap-2.5 pt-1">
-            {(showAuthorizeNet || showPayPal || showSquare || showZen || showNgenius || showCard || showSepa) && (
+            {(showAuthorizeNet || showPayPal || showSquare || showZen || showCssCapital || showNgenius || showCard || showSepa) && (
               <div className="flex items-center gap-2.5 py-1">
                 <Separator className="flex-1" />
                 <span className="font-mono text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">

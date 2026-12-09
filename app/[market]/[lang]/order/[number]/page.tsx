@@ -13,7 +13,7 @@ import { formatPrice, MARKETS, type Market } from "@/lib/markets"
 import { getOrderByNumber, maskEmail } from "@/lib/orders"
 import { getManualTransferRequestByOrderId } from "@/lib/payments/manual-transfers"
 import { getSepaReportedAt, hasSepaBankTransfer } from "@/lib/payments/sepa"
-import { getPaymentSettings } from "@/lib/payments/settings"
+import { getPaymentSettings, paymentSettingsForStorefront } from "@/lib/payments/settings"
 
 export const dynamic = "force-dynamic"
 
@@ -95,7 +95,7 @@ export default async function OrderPage({ params, searchParams }: { params: Para
               }
               totalFormatted={price(order.totalCents)}
               sepaReportedAt={getSepaReportedAt(order.notes)}
-              paymentSettings={paymentSettings}
+              paymentSettings={paymentSettingsForStorefront(paymentSettings)}
             />
           )}
           <div className="flex flex-wrap gap-3">

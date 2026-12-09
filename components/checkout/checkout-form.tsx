@@ -8,6 +8,7 @@ import { Icon3D, type Icon3DName } from "@/components/ui/icon-3d"
 import { AuthorizeNetCardForm } from "@/components/checkout/authorizenet-card-form"
 import { PayButton } from "@/components/checkout/pay-button"
 import {
+  getCssCapitalCopy,
   getPaymentMethodCopy,
   PaymentMethodSelector,
   SHOPIFY_CHECKOUT_ENABLED,
@@ -62,7 +63,9 @@ export function CheckoutForm({
       ? (`manual_${enabledManualMethods[0]}` as PaymentChoice)
       : null
   const initialChoice: PaymentChoice =
-    market === "eu" && isMethodEnabledForMarket(paymentSettings, "ngenius", "eu")
+    market === "eu" && isMethodEnabledForMarket(paymentSettings, "csscapital", "eu")
+      ? "csscapital"
+      : market === "eu" && isMethodEnabledForMarket(paymentSettings, "ngenius", "eu")
       ? "ngenius"
       : isMethodEnabledForMarket(paymentSettings, "authorizenet", market)
         ? "authorizenet"
@@ -159,6 +162,8 @@ export function CheckoutForm({
                 ? paymentChoice
                 : market === "eu" && paymentChoice === "sepa"
                   ? "sepa"
+                  : market === "eu" && paymentChoice === "csscapital"
+                    ? "csscapital"
                   : market === "eu" && paymentChoice === "ngenius"
                     ? "ngenius"
                     : market === "us" && paymentChoice === "square"
@@ -450,6 +455,15 @@ export function CheckoutForm({
                 {pending
                   ? x.checkout.placing
                   : getPaymentMethodCopy(store.lang).ngeniusCta}
+              </PayButton>
+            ) : undefined
+          }
+          cssCapitalAction={
+            isEu ? (
+              <PayButton pending={pending}>
+                {pending
+                  ? x.checkout.placing
+                  : getCssCapitalCopy(store.lang).cta}
               </PayButton>
             ) : undefined
           }
