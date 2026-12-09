@@ -28,6 +28,7 @@ import { isMethodEnabledForMarket } from "@/lib/payments/settings-types"
 import {
   createManualTransferRequest,
   getManualTransferSettings,
+  issueDefaultBankRequisites,
 } from "@/lib/payments/manual-transfers"
 import {
   getEnabledManualTransferMethods,
@@ -198,8 +199,9 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResu
   })
   await db.insert(orderItems).values(items)
 
+  let requisitesAutoSent = false
   if (manualMethod) {
-    await createManualTransferRequest({
+    const created = await createManualTransferRequest({
       orderId,
       orderNumber,
       market: store.market,
@@ -213,6 +215,14 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResu
       currency: MARKETS[store.market].currency,
       customerNote: text(input.manualTransferNote, 500) || null,
     })
+    if (manualMethod !== "payment_link") {
+      const issued = await issueDefaultBankRequisites(created.id).catch((error: unknown) => {
+        console.error("[transfers] auto requisites failed:", error)
+        return { ok: false as const, error: "send failed" }
+      })
+      requisitesAutoSent = issued.ok && issued.emailSent
+      if (!issued.ok) console.error("[transfers] auto requisites skipped:", orderNumber, issued.error)
+    }
   }
 
   const isPayPal =
@@ -278,7 +288,7 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResu
   const x = extrasFor(meta.content)
   const formattedTotal = formatPrice(totalCents, store.market, meta.intlLocale)
   const customerName = `${fields.firstName} ${fields.lastName}`
-  const invoiceAttachment = manualMethod
+  const invoiceAttachment = manualMethod && !requisitesAutoSent
     ? await tryInvoiceAttachment({
         orderNumber,
         issuedAt: new Date(),
@@ -330,11 +340,13 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResu
       customerName: `${fields.firstName} ${fields.lastName}`,
       customerEmail: email,
       subject: manualMethod
-        ? `[Заявка на реквизиты · ${MANUAL_METHOD_ADMIN_LABELS[manualMethod]}] ${orderNumber} — ${formattedTotal} (${store.market.toUpperCase()})`
+        ? `[${requisitesAutoSent ? "Реквизиты отправлены" : "Заявка на реквизиты"} · ${MANUAL_METHOD_ADMIN_LABELS[manualMethod]}] ${orderNumber} — ${formattedTotal} (${store.market.toUpperCase()})`
         : `[Новый заказ] ${orderNumber} — ${formattedTotal} (${store.market.toUpperCase()})`,
       paragraphs: [
         manualMethod
-          ? `Покупатель запросил реквизиты для оплаты (${MANUAL_METHOD_ADMIN_LABELS[manualMethod]}) по заказу ${orderNumber} на сумму ${formattedTotal}.`
+          ? requisitesAutoSent
+            ? `Покупателю автоматически отправлены реквизиты (${MANUAL_METHOD_ADMIN_LABELS[manualMethod]}) и PDF-инвойс по заказу ${orderNumber} на сумму ${formattedTotal}.`
+            : `Покупатель запросил реквизиты для оплаты (${MANUAL_METHOD_ADMIN_LABELS[manualMethod]}) по заказу ${orderNumber} на сумму ${formattedTotal}. Автоотправка не выполнена — выдайте реквизиты вручную.`
           : `Оформлен новый заказ ${orderNumber} на сумму ${formattedTotal}.`,
         `Покупатель: ${fields.firstName} ${fields.lastName} <${email}>`,
         `Телефон: ${fields.phone}`,
@@ -344,7 +356,7 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResu
           : []),
         `Состав заказа:\n${items.map((i) => `• ${i.quantity} × ${i.productName} (${formatPrice(i.lineTotalCents, store.market, meta.intlLocale)})`).join("\n")}`,
       ],
-      ...(manualMethod
+      ...(manualMethod && !requisitesAutoSent
         ? { cta: { label: "Выдать реквизиты в админке", href: `${COMPANY.url}/admin/transfers` } }
         : {}),
     }),

@@ -2,7 +2,6 @@ import "server-only"
 
 import { readFile } from "node:fs/promises"
 import path from "node:path"
-import { fileURLToPath } from "node:url"
 import fontkit from "@pdf-lib/fontkit"
 import { PDFDocument, rgb, type PDFFont, type PDFImage, type PDFPage } from "pdf-lib"
 import { COMPANY, EU_REPRESENTATIVE, companyAddressLine, euRepresentativeAddress } from "@/lib/company"
@@ -149,11 +148,14 @@ function wrap(text: string, font: PDFFont, size: number, maxWidth: number) {
   return lines.length > 0 ? lines : [""]
 }
 
+function fontCandidates(filename: string): string[] {
+  const roots = [process.cwd(), "/var/task"]
+  return roots.map((root) => path.join(root, "lib", "invoices", "fonts", filename))
+}
+
 async function readBundledFont(filename: string) {
-  const fromModule = fileURLToPath(new URL(`./fonts/${filename}`, import.meta.url))
-  const fromProject = path.join(process.cwd(), "lib", "invoices", "fonts", filename)
   let lastError: unknown
-  for (const candidate of [fromModule, fromProject]) {
+  for (const candidate of fontCandidates(filename)) {
     try {
       return await readFile(candidate)
     } catch (error) {
@@ -180,7 +182,9 @@ async function loadFonts(pdf: PDFDocument) {
 
 async function loadLogo(pdf: PDFDocument): Promise<PDFImage | null> {
   try {
-    const bytes = await readFile(path.join(process.cwd(), "public", "apple-icon.png"))
+    const bytes = await readFile(path.join(process.cwd(), "public", "apple-icon.png")).catch(() =>
+      readFile(path.join("/var/task", "public", "apple-icon.png")),
+    )
     return await pdf.embedPng(bytes)
   } catch (error) {
     console.error("[invoice] logo skipped:", error)
