@@ -6,6 +6,7 @@ import type { Market } from "@/lib/markets"
 import { AuthorizeNetCardForm } from "@/components/checkout/authorizenet-card-form"
 import { PayButton } from "@/components/checkout/pay-button"
 import {
+  getCssCapitalCopy,
   getPaymentMethodCopy,
   PaymentMethodSelector,
   type PaymentChoice,
@@ -41,6 +42,7 @@ export function OrderPayPalSection({
   const [loadingSquare, setLoadingSquare] = useState(false)
   const [loadingShopify, setLoadingShopify] = useState(false)
   const [loadingNgenius, setLoadingNgenius] = useState(false)
+  const [loadingCssCapital, setLoadingCssCapital] = useState(false)
   const [loadingZen, setLoadingZen] = useState(false)
   const isEu = market === "eu"
 
@@ -93,6 +95,25 @@ export function OrderPayPalSection({
       }
     } finally {
       setLoadingZen(false)
+    }
+  }
+
+  const handleCssCapitalPay = async () => {
+    if (loadingCssCapital) return
+    setLoadingCssCapital(true)
+    try {
+      const res = await fetch("/api/payments/csscapital/checkout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ orderNumber }),
+      })
+      const data = (await res.json()) as { ok?: boolean; forwardUrl?: string }
+      if (res.ok && data.ok && data.forwardUrl) {
+        redirectTo(data.forwardUrl)
+        return
+      }
+    } finally {
+      setLoadingCssCapital(false)
     }
   }
 
@@ -177,6 +198,17 @@ export function OrderPayPalSection({
               onClick={handleZenPay}
             >
               {getPaymentMethodCopy(lang).ngeniusCta}
+            </PayButton>
+          ) : undefined
+        }
+        cssCapitalAction={
+          isEu ? (
+            <PayButton
+              type="button"
+              pending={loadingCssCapital}
+              onClick={handleCssCapitalPay}
+            >
+              {getCssCapitalCopy(lang).cta}
             </PayButton>
           ) : undefined
         }

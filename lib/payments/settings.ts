@@ -4,6 +4,7 @@ import { eq } from "drizzle-orm"
 import { db } from "@/lib/db"
 import { paymentMethodSettings } from "@/lib/db/schema"
 import { isAuthorizeNetConfigured } from "@/lib/payments/authorizenet"
+import { isCssCapitalConfigured } from "@/lib/payments/csscapital"
 import {
   DEFAULT_PAYMENT_SETTINGS,
   isMethodEnabledForMarket,
@@ -30,6 +31,7 @@ export async function getPaymentSettings(): Promise<PaymentMethodSettings> {
       squareUs: row.squareUs,
       zenUs: row.zenUs,
       ngeniusEu: row.ngeniusEu,
+      csscapitalEu: row.csscapitalEu,
       sepaEu: row.sepaEu,
       authorizenetUs: row.authorizenetUs,
       authorizenetEu: row.authorizenetEu,
@@ -51,6 +53,7 @@ export async function updatePaymentSettings(
     squareUs: Boolean(next.squareUs),
     zenUs: Boolean(next.zenUs),
     ngeniusEu: Boolean(next.ngeniusEu),
+    csscapitalEu: Boolean(next.csscapitalEu),
     sepaEu: Boolean(next.sepaEu),
     authorizenetUs: Boolean(next.authorizenetUs),
     authorizenetEu: Boolean(next.authorizenetEu),
@@ -70,6 +73,7 @@ export async function updatePaymentSettings(
         squareUs: payload.squareUs,
         zenUs: payload.zenUs,
         ngeniusEu: payload.ngeniusEu,
+        csscapitalEu: payload.csscapitalEu,
         sepaEu: payload.sepaEu,
         authorizenetUs: payload.authorizenetUs,
         authorizenetEu: payload.authorizenetEu,
@@ -85,9 +89,19 @@ export async function updatePaymentSettings(
     squareUs: payload.squareUs,
     zenUs: payload.zenUs,
     ngeniusEu: payload.ngeniusEu,
+    csscapitalEu: payload.csscapitalEu,
     sepaEu: payload.sepaEu,
     authorizenetUs: payload.authorizenetUs,
     authorizenetEu: payload.authorizenetEu,
+  }
+}
+
+export function paymentSettingsForStorefront(
+  settings: PaymentMethodSettings,
+): PaymentMethodSettings {
+  return {
+    ...settings,
+    csscapitalEu: settings.csscapitalEu && isCssCapitalConfigured(),
   }
 }
 
@@ -112,6 +126,7 @@ export function getPaymentProviderEnvStatus(): PaymentProviderEnvStatus {
     ngenius: Boolean(
       process.env.NGENIUS_API_KEY?.trim() && process.env.NGENIUS_OUTLET_REF?.trim(),
     ),
+    csscapital: isCssCapitalConfigured(),
     sepa: true,
     authorizenet: isAuthorizeNetConfigured(),
   }
