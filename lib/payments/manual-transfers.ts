@@ -501,6 +501,50 @@ export async function createManualTransferRequest(input: {
   return toRequestDTO(row)
 }
 
+function preservedTransferStatus(status: string): ManualTransferStatus {
+  if (status === "paid" || status === "awaiting_verification" || status === "cancelled") return status
+  return "details_sent"
+}
+
+function resolveMemoTemplate(template: string | null | undefined, orderNumber: string): string {
+  if (!template?.trim()) return orderNumber
+  return template.replace(/\{\{\s*orderNumber\s*\}\}/gi, orderNumber)
+}
+
+export async function issueDefaultBankRequisites(
+  requestId: string,
+): Promise<{ ok: true; emailSent: boolean } | { ok: false; error: string }> {
+  const [reqRow] = await db
+    .select()
+    .from(manualTransferRequests)
+    .where(eq(manualTransferRequests.id, requestId))
+    .limit(1)
+  if (!reqRow) return { ok: false, error: "Заявка не найдена" }
+  if (!isBankTransferMethod(reqRow.method)) {
+    return { ok: false, error: "Payment Link отправляется вручную" }
+  }
+
+  const rows = await db
+    .select()
+    .from(manualTransferRequisites)
+    .where(eq(manualTransferRequisites.method, reqRow.method))
+    .orderBy(desc(manualTransferRequisites.isDefault), desc(manualTransferRequisites.updatedAt))
+  const active = rows.filter(
+    (row) => row.isActive && (row.market === "all" || row.market === reqRow.market),
+  )
+  const requisite = active.find((row) => row.isDefault) ?? active[0]
+  if (!requisite) {
+    return { ok: false, error: `Нет активного реквизита для ${reqRow.method}` }
+  }
+
+  return sendManualTransferDetails({
+    requestId,
+    requisiteId: requisite.id,
+    paymentReference: resolveMemoTemplate(requisite.memoTemplate, reqRow.orderNumber),
+    paymentInstructions: requisite.instructions,
+  })
+}
+
 // ---------- Send Requisites to Customer (Email + Account) ----------
 
 export async function sendManualTransferDetails(input: {
@@ -553,6 +597,7 @@ export async function sendManualTransferDetails(input: {
   }
 
   const now = new Date()
+  const nextStatus = preservedTransferStatus(reqRow.status)
   const isResend = reqRow.detailsSentCount > 0
   const nextCount = reqRow.detailsSentCount + 1
   const prevHistory = Array.isArray(reqRow.history) ? reqRow.history : []
@@ -572,7 +617,7 @@ export async function sendManualTransferDetails(input: {
       requisiteSnapshot: snapshot,
       paymentReference: reference,
       paymentInstructions: instructions,
-      status: reqRow.status === "paid" ? "paid" : "details_sent",
+      status: nextStatus,
       detailsSentAt: now,
       detailsSentCount: nextCount,
       adminNotes,
@@ -614,7 +659,7 @@ export async function sendManualTransferDetails(input: {
     reqRow.orderId,
     {
       method,
-      status: reqRow.status === "paid" ? "paid" : "details_sent",
+      status: nextStatus,
       reference,
       instructions,
       paymentLinkUrl: null,
@@ -626,6 +671,9 @@ export async function sendManualTransferDetails(input: {
       phone: reqRow.customerPhone,
     },
   )
+  if (!invoiceAttachment) {
+    console.error("[invoice] requisites email has no PDF:", reqRow.orderNumber)
+  }
   const emailSent = await sendMail({
     to: reqRow.customerEmail,
     template: "order",
