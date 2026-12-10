@@ -275,7 +275,8 @@ export async function notifyPaymentLinkRequest(input: {
   customerNote?: string | null
 }): Promise<void> {
   try {
-    const { token, chatIds, operatorIds } = getPaymentLinkBotCredentials()
+    const { token, operatorIds } = getPaymentLinkBotCredentials()
+    const chatIds = deliveryChatIds()
     if (!token || chatIds.length === 0) {
       console.error("[payment-link-bot] skipped: bot token or chat id is missing")
       return
@@ -350,8 +351,28 @@ function orderNumberFrom(text: string): string | null {
   return text.match(/TS-[A-Z]{2}-[A-Z0-9]{6}/)?.[0] ?? null
 }
 
+function deliveryChatIds(): string[] {
+  const { chatIds, operatorIds } = getPaymentLinkBotCredentials()
+  return [...new Set([...chatIds, ...operatorIds])]
+}
+
+function explainDeliveryError(description: string): string {
+  if (/can't initiate conversation|bot was blocked|user is deactivated/i.test(description)) {
+    return "бот не может написать первым. Оператор должен открыть именно этого бота и нажать /start"
+  }
+  if (/chat not found|bot is not a member/i.test(description)) {
+    return "чат не найден или бот не добавлен в группу"
+  }
+  return description
+}
+
 function isAllowedChat(chatId: number | string): boolean {
   return getPaymentLinkBotCredentials().chatIds.includes(String(chatId).trim())
+}
+
+function isOperatorPrivateChat(msg: PaymentLinkTelegramMessage): boolean {
+  const privateChat = msg.chat.type === "private" || !msg.chat.type
+  return privateChat && isAllowedOperator(msg.from?.id)
 }
 
 function isAllowedOperator(userId: number | undefined): boolean {
@@ -429,7 +450,7 @@ export async function handlePaymentLinkTelegramUpdate(update: PaymentLinkTelegra
     return
   }
 
-  if (!isAllowedChat(msg.chat.id)) return
+  if (!isAllowedChat(msg.chat.id) && !isOperatorPrivateChat(msg)) return
   if (getPaymentLinkBotCredentials().operatorIds.length === 0) {
     await reply(msg.chat.id, `Список операторов пуст. Ссылка не отправлена.`, msg.message_id)
     return
@@ -486,25 +507,36 @@ export async function testPaymentLinkBot(): Promise<{ ok: true; message: string 
   const { token, chatIds, operatorIds } = getPaymentLinkBotCredentials()
   if (!token) return { ok: false, error: "TELEGRAM_PAYMENT_BOT_TOKEN не задан" }
   if (chatIds.length === 0) return { ok: false, error: "TELEGRAM_PAYMENT_CHAT_ID не задан" }
+  if (operatorIds.length === 0) {
+    return { ok: false, error: "TELEGRAM_PAYMENT_OPERATOR_IDS пуст. Оператор не получит сообщение, пока там нет его user id." }
+  }
   const hooked = await registerPaymentLinkWebhook()
   if (!hooked.ok) return hooked
-  const sent = await telegramApi("sendMessage", {
-    chat_id: chatIds[0],
-    text: [
-      `<b>Тест · Payment Link bot</b>`,
-      `Бот подключён. Заявки на ссылку будут приходить сюда.`,
-      `Ответить ссылкой могут user id: ${operatorIds.length > 0 ? operatorIds.map((id) => `<code>${escapeHtml(id)}</code>`).join(", ") : "список пуст"}.`,
-      `Команда /id показывает ваш user id и chat id.`,
-    ].join("\n"),
-    parse_mode: "HTML",
-    disable_web_page_preview: true,
-  })
-  if (!sent.ok) return { ok: false, error: sent.description ?? "Тест не отправлен" }
-  return {
-    ok: true,
-    message:
-      operatorIds.length > 0
-        ? "Тест отправлен, webhook Payment Link подключён"
-        : "Тест отправлен, но список операторов пуст — ссылки бот не примет",
+  const targets = deliveryChatIds()
+  const lines: string[] = []
+  let delivered = 0
+  for (const chatId of targets) {
+    const sent = await telegramApi("sendMessage", {
+      chat_id: chatId,
+      text: [
+        `<b>Тест · Payment Link bot</b>`,
+        `Это отдельный бот заявок, не бот заказов. Сообщение приходит в личку каждому оператору.`,
+        `Если вы оператор и видите это сообщение, заявки будут приходить сюда.`,
+        `Ответить ссылкой могут user id: ${operatorIds.map((id) => `<code>${escapeHtml(id)}</code>`).join(", ")}.`,
+        `Команда /id показывает ваш user id и chat id.`,
+      ].join("\n"),
+      parse_mode: "HTML",
+      disable_web_page_preview: true,
+    })
+    if (sent.ok) {
+      delivered += 1
+      lines.push(`доставлено в ${chatId}`)
+    } else {
+      lines.push(`${chatId}: ${explainDeliveryError(sent.description ?? "не отправлено")}`)
+    }
   }
+  const summary = lines.join("; ")
+  if (delivered === 0) return { ok: false, error: summary }
+  if (delivered < targets.length) return { ok: false, error: `Часть получателей не увидела тест. ${summary}` }
+  return { ok: true, message: `Тест отправлен всем получателям: ${summary}` }
 }
