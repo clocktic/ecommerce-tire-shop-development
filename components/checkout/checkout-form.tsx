@@ -63,7 +63,9 @@ export function CheckoutForm({
       ? (`manual_${enabledManualMethods[0]}` as PaymentChoice)
       : null
   const initialChoice: PaymentChoice =
-    market === "eu" && isMethodEnabledForMarket(paymentSettings, "csscapital", "eu")
+    enabledManualMethods.includes("payment_link")
+      ? "manual_payment_link"
+      : market === "eu" && isMethodEnabledForMarket(paymentSettings, "csscapital", "eu")
       ? "csscapital"
       : market === "eu" && isMethodEnabledForMarket(paymentSettings, "ngenius", "eu")
       ? "ngenius"
