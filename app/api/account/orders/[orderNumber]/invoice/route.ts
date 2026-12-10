@@ -6,7 +6,8 @@ import { orders } from "@/lib/db/schema"
 import { tryInvoiceAttachmentForOrder } from "@/lib/invoices/for-order"
 import { invoiceFilename } from "@/lib/invoices/pdf"
 import { getManualTransferRequestsForOrderIds } from "@/lib/payments/manual-transfers"
-import { formatRequisiteFieldsForDisplay } from "@/lib/payments/manual-transfers-types"
+import { formatRequisiteFieldsForDisplay, paymentLinkCustomerCopy } from "@/lib/payments/manual-transfers-types"
+import { buildPaymentLinkOpenUrl } from "@/lib/payments/payment-link-track"
 
 type Params = Promise<{ orderNumber: string }>
 
@@ -39,8 +40,14 @@ export async function GET(_request: Request, context: { params: Params }) {
       method: transfer.method,
       status: transfer.status,
       reference: transfer.paymentReference || order.orderNumber,
-      instructions: transfer.paymentInstructions,
-      paymentLinkUrl: transfer.paymentLinkUrl,
+      instructions:
+        transfer.method === "payment_link"
+          ? [transfer.paymentInstructions, paymentLinkCustomerCopy(transfer.lang).payNotice].filter(Boolean).join("\n\n")
+          : transfer.paymentInstructions,
+      paymentLinkUrl:
+        transfer.method === "payment_link"
+          ? buildPaymentLinkOpenUrl(transfer.id) ?? transfer.paymentLinkUrl
+          : transfer.paymentLinkUrl,
       fields,
     },
     {

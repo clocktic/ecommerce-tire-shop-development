@@ -65,7 +65,17 @@ export interface ManualTransferHistoryEvent {
     | "customer_reported"
     | "status_changed"
     | "note_updated"
+    | "link_opened"
+    | "telegram_posted"
   summary: string
+  telegramAnchors?: { chatId: string; messageId: number; body: string }[]
+  telegramStage?:
+    | "awaiting_link"
+    | "link_sent"
+    | "link_opened"
+    | "customer_reported"
+    | "paid"
+    | "cancelled"
 }
 
 export interface ManualTransferRequisite {
@@ -113,6 +123,7 @@ export interface ManualTransferRequestDTO {
   requisiteSnapshot: ManualRequisiteSnapshot | null
   paymentReference: string | null
   paymentLinkUrl: string | null
+  paymentLinkOpenUrl?: string | null
   paymentInstructions: string | null
   detailsSentAt: string | null
   detailsSentCount: number
@@ -638,4 +649,65 @@ const STOREFRONT_COPY: Record<ContentLang, ManualTransferStorefrontCopy> = {
 
 export function getManualTransferCopy(lang: string): ManualTransferStorefrontCopy {
   return STOREFRONT_COPY[lang as ContentLang] ?? EN_COPY
+}
+
+export function paymentLinkCustomerCopy(lang: string): {
+  sentBody: string
+  payNotice: string
+  reportPrompt: string
+  reportCta: string
+  reportSuccess: string
+  steps: [string, string, string, string]
+} {
+  const copies = {
+    en: {
+      sentBody: "Your payment link is ready. Pay the exact amount, then come back to this order and press “I paid”. That tells us to verify the payment. The order is released only after verification.",
+      payNotice: "After you pay, return to your order and press “I paid”. We verify the payment before releasing the order.",
+      reportPrompt: "Finished paying? Press “I paid” so we can verify it.",
+      reportCta: "I paid",
+      reportSuccess: "Thanks. We received your payment notice and will verify it.",
+      steps: ["Order reserved", "Link sent", "I paid", "Confirmed"] as [string, string, string, string],
+    },
+    de: {
+      sentBody: "Ihr Zahlungslink ist bereit. Zahlen Sie den genauen Betrag und kehren Sie danach zu dieser Bestellung zurück, um „Ich habe bezahlt“ zu drücken. Die Bestellung wird erst nach Prüfung freigegeben.",
+      payNotice: "Nach der Zahlung kehren Sie zur Bestellung zurück und drücken „Ich habe bezahlt“. Wir prüfen die Zahlung, bevor die Bestellung freigegeben wird.",
+      reportPrompt: "Zahlung abgeschlossen? Drücken Sie „Ich habe bezahlt“, damit wir sie prüfen können.",
+      reportCta: "Ich habe bezahlt",
+      reportSuccess: "Danke. Wir haben Ihre Zahlungsmitteilung erhalten und prüfen sie.",
+      steps: ["Reserviert", "Link gesendet", "Ich habe bezahlt", "Bestätigt"] as [string, string, string, string],
+    },
+    fr: {
+      sentBody: "Votre lien de paiement est prêt. Payez le montant exact, puis revenez sur cette commande et appuyez sur « J’ai payé ». La commande n’est lancée qu’après vérification.",
+      payNotice: "Après le paiement, revenez sur votre commande et appuyez sur « J’ai payé ». Nous vérifions le paiement avant de lancer la commande.",
+      reportPrompt: "Paiement terminé ? Appuyez sur « J’ai payé » pour que nous le vérifiions.",
+      reportCta: "J’ai payé",
+      reportSuccess: "Merci. Nous avons reçu votre avis de paiement et allons le vérifier.",
+      steps: ["Réservée", "Lien envoyé", "J’ai payé", "Confirmé"] as [string, string, string, string],
+    },
+    it: {
+      sentBody: "Il link di pagamento è pronto. Paga l’importo esatto, poi torna su questo ordine e premi «Ho pagato». L’ordine parte solo dopo la verifica.",
+      payNotice: "Dopo il pagamento torna all’ordine e premi «Ho pagato». Verifichiamo il pagamento prima di evadere l’ordine.",
+      reportPrompt: "Pagamento completato? Premi «Ho pagato» così possiamo verificarlo.",
+      reportCta: "Ho pagato",
+      reportSuccess: "Grazie. Abbiamo ricevuto la tua segnalazione e la verificheremo.",
+      steps: ["Riservato", "Link inviato", "Ho pagato", "Confermato"] as [string, string, string, string],
+    },
+    es: {
+      sentBody: "Tu enlace de pago está listo. Paga el importe exacto y vuelve a este pedido para pulsar «Ya pagué». El pedido se libera solo después de la verificación.",
+      payNotice: "Después de pagar, vuelve a tu pedido y pulsa «Ya pagué». Verificamos el pago antes de liberar el pedido.",
+      reportPrompt: "¿Ya pagaste? Pulsa «Ya pagué» para que lo verifiquemos.",
+      reportCta: "Ya pagué",
+      reportSuccess: "Gracias. Recibimos tu aviso de pago y lo verificaremos.",
+      steps: ["Reservado", "Enlace enviado", "Ya pagué", "Confirmado"] as [string, string, string, string],
+    },
+    nl: {
+      sentBody: "Uw betaallink is klaar. Betaal het exacte bedrag en keer daarna terug naar deze bestelling om op „Ik heb betaald” te drukken. De bestelling wordt pas na controle vrijgegeven.",
+      payNotice: "Keer na het betalen terug naar uw bestelling en druk op „Ik heb betaald”. We controleren de betaling voordat de bestelling wordt vrijgegeven.",
+      reportPrompt: "Betaling gedaan? Druk op „Ik heb betaald” zodat we die kunnen controleren.",
+      reportCta: "Ik heb betaald",
+      reportSuccess: "Bedankt. We hebben uw betalingsmelding ontvangen en controleren die.",
+      steps: ["Gereserveerd", "Link verzonden", "Ik heb betaald", "Bevestigd"] as [string, string, string, string],
+    },
+  }
+  return copies[lang as keyof typeof copies] ?? copies.en
 }

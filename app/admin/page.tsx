@@ -9,6 +9,7 @@ import { chatConversations, contactMessages, orders, products } from "@/lib/db/s
 import { getSmtpConfig } from "@/lib/email"
 import { formatCustomerId, getGoogleAdsSettings } from "@/lib/google-ads"
 import { isTelegramChatBotConfigured, isTelegramConfigured } from "@/lib/telegram"
+import { isTelegramPaymentBotConfigured } from "@/lib/telegram-payment-link"
 
 export default async function AdminDashboard() {
   if (!(await isAdmin())) return null
@@ -68,6 +69,7 @@ export default async function AdminDashboard() {
       <TelegramTestCard
         configured={isTelegramConfigured()}
         chatBotConfigured={isTelegramChatBotConfigured()}
+        paymentBotConfigured={isTelegramPaymentBotConfigured()}
       />
     </div>
   )

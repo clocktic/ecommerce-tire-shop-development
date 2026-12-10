@@ -526,6 +526,7 @@ class InvoiceCanvas {
     }
     if (input.payment.paymentLinkUrl) {
       this.drawParagraph(`Payment link: ${cleanLine(input.payment.paymentLinkUrl, 300)}`, 9, INK, 12)
+      this.drawParagraph("After paying, return to your order and press “I paid” so we can verify the payment. The order is released only after verification.", 9, INK, 12)
     }
     const instructions = cleanBlock(input.payment.instructions)
     if (instructions) this.drawParagraph(instructions, 9, INK, 12)
