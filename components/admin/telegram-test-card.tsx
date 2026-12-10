@@ -2,23 +2,38 @@
 
 import { useState, useTransition } from "react"
 import { Button } from "@/components/ui/button"
-import { testTelegramBot, testTelegramChatBot } from "@/lib/actions/admin"
+import { testTelegramBot, testTelegramChatBot, testTelegramPaymentBot } from "@/lib/actions/admin"
 
 export function TelegramTestCard({
   configured,
   chatBotConfigured,
+  paymentBotConfigured,
 }: {
   configured: boolean
   chatBotConfigured: boolean
+  paymentBotConfigured: boolean
 }) {
   const [pendingOrders, startOrdersTransition] = useTransition()
   const [pendingChat, startChatTransition] = useTransition()
+  const [pendingPayment, startPaymentTransition] = useTransition()
   const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null)
 
   function handleTestOrders() {
     setFeedback(null)
     startOrdersTransition(async () => {
       const res = await testTelegramBot()
+      if (res.ok) {
+        setFeedback({ ok: true, text: res.message ?? "Отправлено" })
+      } else {
+        setFeedback({ ok: false, text: res.error })
+      }
+    })
+  }
+
+  function handleTestPayment() {
+    setFeedback(null)
+    startPaymentTransition(async () => {
+      const res = await testTelegramPaymentBot()
       if (res.ok) {
         setFeedback({ ok: true, text: res.message ?? "Отправлено" })
       } else {
@@ -60,10 +75,19 @@ export function TelegramTestCard({
             <span className={`size-1.5 rounded-full ${chatBotConfigured ? "bg-emerald-500" : "bg-amber-500"}`} />
             {chatBotConfigured ? "Онлайн-чат: подключён" : "Онлайн-чат: нет ключей"}
           </span>
+          <span
+            className={`inline-flex items-center gap-1.5 px-2 py-0.5 font-mono text-[11px] font-semibold uppercase tracking-wider ${
+              paymentBotConfigured ? "bg-emerald-500/15 text-emerald-500" : "bg-amber-500/15 text-amber-500"
+            }`}
+          >
+            <span className={`size-1.5 rounded-full ${paymentBotConfigured ? "bg-emerald-500" : "bg-amber-500"}`} />
+            {paymentBotConfigured ? "Payment Link: подключён" : "Payment Link: нет ключей"}
+          </span>
         </div>
         <p className="text-xs leading-relaxed text-muted-foreground">
           Бот №1 (<code className="font-mono text-foreground">TELEGRAM_BOT_TOKEN</code>) — регистрации, заказы и оплаты. Бот №2 (
-          <code className="font-mono text-foreground">TELEGRAM_CHAT_BOT_TOKEN</code>) — двусторонний онлайн-чат с покупателями.
+          <code className="font-mono text-foreground">TELEGRAM_CHAT_BOT_TOKEN</code>) — двусторонний онлайн-чат. Бот №3 (
+          <code className="font-mono text-foreground">TELEGRAM_PAYMENT_BOT_TOKEN</code>) — заявки Payment Link. Ответ ссылкой уходит покупателю в кабинет, на почту и в PDF.
         </p>
         {feedback && (
           <p className={`font-mono text-xs ${feedback.ok ? "text-emerald-500" : "text-destructive"}`}>
@@ -89,6 +113,15 @@ export function TelegramTestCard({
           onClick={handleTestChat}
         >
           {pendingChat ? "Отправка…" : "Тест бота чата"}
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          disabled={!paymentBotConfigured || pendingPayment}
+          onClick={handleTestPayment}
+        >
+          {pendingPayment ? "Подключение…" : "Тест Payment Link"}
         </Button>
       </div>
     </section>

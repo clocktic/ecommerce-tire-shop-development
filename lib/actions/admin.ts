@@ -23,6 +23,7 @@ import { sendMail, sendTestStoreEmail } from "@/lib/email"
 import { emailCopy, emailStore, EMAIL_TEMPLATE_IDS, type ServiceEmailTemplateId } from "@/lib/email-templates"
 import { orderStore } from "@/lib/shipping/events"
 import { sendTelegramChatBotMessage, sendTelegramNotification } from "@/lib/telegram"
+import { testPaymentLinkBot } from "@/lib/telegram-payment-link"
 
 export type ActionResult = { ok: true; message?: string } | { ok: false; error: string }
 
@@ -120,6 +121,13 @@ export async function testTelegramBot(): Promise<ActionResult> {
     return { ok: false, error: res.error ?? "Ошибка отправки в Telegram" }
   }
   return { ok: true, message: "Тест отправлен в бот заказов/регистраций" }
+}
+
+export async function testTelegramPaymentBot(): Promise<ActionResult> {
+  await requireAdmin()
+  const result = await testPaymentLinkBot()
+  if (!result.ok) return { ok: false, error: result.error }
+  return { ok: true, message: result.message }
 }
 
 export async function testTelegramChatBot(): Promise<ActionResult> {

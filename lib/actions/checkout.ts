@@ -40,6 +40,7 @@ import {
 import { COMPANY } from "@/lib/company"
 import { POLICIES } from "@/lib/policies"
 import { notifyTelegramNewOrder } from "@/lib/telegram"
+import { notifyPaymentLinkRequest } from "@/lib/telegram-payment-link"
 
 const MAX_PER_LINE = 8
 const MAX_PER_ORDER = 24
@@ -217,6 +218,7 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResu
   await db.insert(orderItems).values(items)
 
   let requisitesAutoSent = false
+  let paymentLinkRequestId: string | null = null
   if (manualMethod) {
     const created = await createManualTransferRequest({
       orderId,
@@ -232,7 +234,9 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResu
       currency: MARKETS[store.market].currency,
       customerNote: text(input.manualTransferNote, 500) || null,
     })
-    if (manualMethod !== "payment_link") {
+    if (manualMethod === "payment_link") {
+      paymentLinkRequestId = created.id
+    } else {
       const issued = await issueDefaultBankRequisites(created.id).catch((error: unknown) => {
         console.error("[transfers] auto requisites failed:", error)
         return { ok: false as const, error: "send failed" }
@@ -447,6 +451,34 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResu
                     : "Ожидает оплаты",
     }),
   ])
+
+  if (paymentLinkRequestId) {
+    await notifyPaymentLinkRequest({
+      requestId: paymentLinkRequestId,
+      orderNumber,
+      market: store.market,
+      lang: store.lang,
+      customerName: `${fields.firstName} ${fields.lastName}`,
+      email,
+      phone: fields.phone,
+      address: fields.address,
+      postalCode: fields.postal,
+      city: fields.city,
+      region: fields.state || null,
+      country: fields.country,
+      subtotalCents,
+      discountCents,
+      shippingCents,
+      totalCents,
+      items: items.map((i) => ({
+        productName: i.productName,
+        brandName: i.brandName,
+        quantity: i.quantity,
+        lineTotalCents: i.lineTotalCents,
+      })),
+      customerNote: text(input.manualTransferNote, 500) || null,
+    })
+  }
 
   if (authorizeNetForwardUrl) {
     return { ok: true, orderNumber, forwardUrl: authorizeNetForwardUrl }
