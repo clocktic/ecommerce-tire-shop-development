@@ -173,10 +173,10 @@ export function getEnabledManualTransferMethods(
 ): ManualTransferMethod[] {
   if (!isManualTransferEnabledForMarket(settings, market)) return []
   const list: ManualTransferMethod[] = []
+  if (settings.paymentLinkEnabled) list.push("payment_link")
   if (settings.achEnabled) list.push("ach")
   if (settings.zelleEnabled) list.push("zelle")
   if (settings.wireEnabled) list.push("wire")
-  if (settings.paymentLinkEnabled) list.push("payment_link")
   return list
 }
 

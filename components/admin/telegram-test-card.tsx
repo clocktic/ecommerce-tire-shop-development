@@ -116,7 +116,6 @@ export function TelegramTestCard({
         </Button>
         <Button
           type="button"
-          variant="outline"
           size="sm"
           disabled={!paymentBotConfigured || pendingPayment}
           onClick={handleTestPayment}

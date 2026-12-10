@@ -338,14 +338,14 @@ export function PaymentMethodSelector({
   const showManualZelle = enabledManualMethods.includes("zelle")
   const showManualWire = enabledManualMethods.includes("wire")
   const showManualPaymentLink = enabledManualMethods.includes("payment_link")
-  const firstManualChoice: PaymentChoice | null = showManualAch
-    ? "manual_ach"
-    : showManualZelle
-      ? "manual_zelle"
-      : showManualWire
-        ? "manual_wire"
-        : showManualPaymentLink
-          ? "manual_payment_link"
+  const firstManualChoice: PaymentChoice | null = showManualPaymentLink
+    ? "manual_payment_link"
+    : showManualAch
+      ? "manual_ach"
+      : showManualZelle
+        ? "manual_zelle"
+        : showManualWire
+          ? "manual_wire"
           : null
   const showAuthorizeNet =
     isMethodEnabledForMarket(effectiveSettings, "authorizenet", market) &&
@@ -366,7 +366,9 @@ export function PaymentMethodSelector({
     isMethodEnabledForMarket(effectiveSettings, "shopify", market) && Boolean(cardAction)
   const isUs = market === "us"
   const fallbackChoice: PaymentChoice =
-    !isUs && showCssCapital
+    showManualPaymentLink
+      ? "manual_payment_link"
+      : !isUs && showCssCapital
       ? "csscapital"
       : !isUs && showNgenius
       ? "ngenius"
@@ -673,6 +675,90 @@ export function PaymentMethodSelector({
     </div>
   ) : null
 
+  const bankMethods = enabledManualMethods.filter((method) => method !== "payment_link")
+
+  function renderManualMethod(method: ManualTransferMethod) {
+    const methodChoice = `manual_${method}` as PaymentChoice
+    const selected = choice === methodChoice
+    const info = manualCopy.methods[method]
+    const visual = TRANSFER_METHOD_VISUALS[method]
+    return (
+      <div
+        key={methodChoice}
+        className={cn(
+          "overflow-hidden rounded-lg border transition-all",
+          selected
+            ? "border-primary/80 bg-muted/70 shadow-[0_0_0_1px_rgba(220,38,38,0.25)]"
+            : "border-border bg-muted/35 hover:border-foreground/30 hover:bg-muted/50",
+        )}
+      >
+        <button
+          type="button"
+          onClick={() => setChoice(methodChoice)}
+          className="flex w-full items-start gap-3 p-3.5 text-left"
+        >
+          <span
+            className={cn(
+              "mt-2.5 flex size-4 shrink-0 items-center justify-center rounded-full border transition-colors",
+              selected
+                ? "border-primary bg-primary text-primary-foreground"
+                : "border-muted-foreground/50",
+            )}
+            aria-hidden="true"
+          >
+            {selected && <span className="size-1.5 rounded-full bg-white" />}
+          </span>
+          <TransferMethodIcon method={method} size="md" className="mt-0.5" />
+          <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-sm font-semibold leading-snug text-foreground">
+                {info.title}
+              </span>
+              <Badge
+                variant="outline"
+                className="border-emerald-500/40 bg-emerald-500/10 px-1.5 py-0 font-mono text-[10px] font-semibold text-emerald-700 dark:text-emerald-400"
+              >
+                {visual.feeLabel}
+              </Badge>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <Badge
+                variant="secondary"
+                className={cn(
+                  "rounded px-1.5 py-0 font-mono text-[10px] font-bold tracking-tight",
+                  visual.accentPillClass,
+                )}
+              >
+                {info.badge}
+              </Badge>
+              <Badge
+                variant="outline"
+                className="rounded bg-background/80 px-1.5 py-0 font-mono text-[10px] font-medium text-muted-foreground"
+              >
+                {visual.speedLabel}
+              </Badge>
+              <span className="font-mono text-[10px] text-muted-foreground">
+                {visual.networkLabel}
+              </span>
+            </div>
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              {info.description}
+            </p>
+            {method !== "payment_link" && (
+              <SupportedBanksStrip method={method} className="pt-0.5" />
+            )}
+          </div>
+        </button>
+
+        {selected && manualTransferAction && (
+          <div className="flex flex-col gap-3 border-t border-border/60 bg-background/60 px-3.5 pt-3.5 pb-3.5">
+            {manualTransferAction(method)}
+          </div>
+        )}
+      </div>
+    )
+  }
+
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-center justify-between">
@@ -682,6 +768,7 @@ export function PaymentMethodSelector({
       </div>
 
       <div className="flex flex-col gap-2.5">
+        {showManualPaymentLink && renderManualMethod("payment_link")}
         {authorizenetBlock}
         {isUs && paypalBlock}
         {isUs && squareBlock}
@@ -905,9 +992,9 @@ export function PaymentMethodSelector({
         )}
         {!isUs && paypalBlock}
         {!isUs && cardBlock}
-        {enabledManualMethods.length > 0 && (
+        {bankMethods.length > 0 && (
           <div className="flex flex-col gap-2.5 pt-1">
-            {(showAuthorizeNet || showPayPal || showSquare || showZen || showCssCapital || showNgenius || showCard || showSepa) && (
+            {(showManualPaymentLink || showAuthorizeNet || showPayPal || showSquare || showZen || showCssCapital || showNgenius || showCard || showSepa) && (
               <div className="flex items-center gap-2.5 py-1">
                 <Separator className="flex-1" />
                 <span className="font-mono text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
@@ -921,87 +1008,7 @@ export function PaymentMethodSelector({
                 {effectiveManual.checkoutNotice}
               </p>
             )}
-            {enabledManualMethods.map((method) => {
-              const methodChoice = `manual_${method}` as PaymentChoice
-              const selected = choice === methodChoice
-              const info = manualCopy.methods[method]
-              const visual = TRANSFER_METHOD_VISUALS[method]
-              return (
-                <div
-                  key={methodChoice}
-                  className={cn(
-                    "overflow-hidden rounded-lg border transition-all",
-                    selected
-                      ? "border-primary/80 bg-muted/70 shadow-[0_0_0_1px_rgba(220,38,38,0.25)]"
-                      : "border-border bg-muted/35 hover:border-foreground/30 hover:bg-muted/50",
-                  )}
-                >
-                  <button
-                    type="button"
-                    onClick={() => setChoice(methodChoice)}
-                    className="flex w-full items-start gap-3 p-3.5 text-left"
-                  >
-                    <span
-                      className={cn(
-                        "mt-2.5 flex size-4 shrink-0 items-center justify-center rounded-full border transition-colors",
-                        selected
-                          ? "border-primary bg-primary text-primary-foreground"
-                          : "border-muted-foreground/50",
-                      )}
-                      aria-hidden="true"
-                    >
-                      {selected && <span className="size-1.5 rounded-full bg-white" />}
-                    </span>
-                    <TransferMethodIcon method={method} size="md" className="mt-0.5" />
-                    <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="text-sm font-semibold leading-snug text-foreground">
-                          {info.title}
-                        </span>
-                        <Badge
-                          variant="outline"
-                          className="border-emerald-500/40 bg-emerald-500/10 px-1.5 py-0 font-mono text-[10px] font-semibold text-emerald-700 dark:text-emerald-400"
-                        >
-                          {visual.feeLabel}
-                        </Badge>
-                      </div>
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <Badge
-                          variant="secondary"
-                          className={cn(
-                            "rounded px-1.5 py-0 font-mono text-[10px] font-bold tracking-tight",
-                            visual.accentPillClass,
-                          )}
-                        >
-                          {info.badge}
-                        </Badge>
-                        <Badge
-                          variant="outline"
-                          className="rounded bg-background/80 px-1.5 py-0 font-mono text-[10px] font-medium text-muted-foreground"
-                        >
-                          {visual.speedLabel}
-                        </Badge>
-                        <span className="font-mono text-[10px] text-muted-foreground">
-                          {visual.networkLabel}
-                        </span>
-                      </div>
-                      <p className="text-xs leading-relaxed text-muted-foreground">
-                        {info.description}
-                      </p>
-                      {method !== "payment_link" && (
-                        <SupportedBanksStrip method={method} className="pt-0.5" />
-                      )}
-                    </div>
-                  </button>
-
-                  {selected && manualTransferAction && (
-                    <div className="flex flex-col gap-3 border-t border-border/60 bg-background/60 px-3.5 pt-3.5 pb-3.5">
-                      {manualTransferAction(method)}
-                    </div>
-                  )}
-                </div>
-              )
-            })}
+            {bankMethods.map((method) => renderManualMethod(method))}
           </div>
         )}
       </div>
