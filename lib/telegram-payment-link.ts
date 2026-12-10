@@ -6,7 +6,7 @@ import { COMPANY } from "@/lib/company"
 import { db } from "@/lib/db"
 import { manualTransferRequests } from "@/lib/db/schema"
 import { formatPrice, type Market } from "@/lib/markets"
-import { sendPaymentLink } from "@/lib/payments/manual-transfers"
+import { sendPaymentLink, updateManualTransferRequest } from "@/lib/payments/manual-transfers"
 import { parsePaymentLinkUrl } from "@/lib/payments/manual-transfers-types"
 import { escapeHtml, type TelegramOrderItem } from "@/lib/telegram"
 
@@ -21,9 +21,41 @@ export type PaymentLinkTelegramMessage = {
   reply_to_message?: { message_id: number; text?: string; caption?: string }
 }
 
+export type PaymentLinkBotStage =
+  | "awaiting_link"
+  | "link_sent"
+  | "link_opened"
+  | "customer_reported"
+  | "paid"
+  | "cancelled"
+
+const STATUS_LABELS: Record<PaymentLinkBotStage, string> = {
+  awaiting_link: "Ожидает ссылку",
+  link_sent: "Payment link отправлен",
+  link_opened: "Покупатель открыл payment link",
+  customer_reported: "Покупатель нажал «Я оплатил»",
+  paid: "Оплата подтверждена",
+  cancelled: "Заявка отменена",
+}
+
+const STATUS_RANK: Record<PaymentLinkBotStage, number> = {
+  awaiting_link: 0,
+  link_sent: 1,
+  link_opened: 2,
+  customer_reported: 3,
+  paid: 4,
+  cancelled: 5,
+}
+
 export type PaymentLinkTelegramUpdate = {
   update_id: number
   message?: PaymentLinkTelegramMessage
+  callback_query?: {
+    id: string
+    from: TelegramFrom
+    data?: string
+    message?: { message_id: number; chat: { id: number | string } }
+  }
 }
 
 function readList(key: string): string[] {
@@ -104,13 +136,119 @@ async function reply(chatId: number | string, html: string, replyTo?: number): P
   })
 }
 
+function withStatus(body: string, stage: PaymentLinkBotStage, requestId: string): string {
+  const hint =
+    stage === "link_sent"
+      ? "Покупателю сказано вернуться в заказ и нажать «Я оплатил»."
+      : stage === "link_opened"
+        ? "Покупатель открыл ссылку. Ждём, пока он нажмёт «Я оплатил»."
+        : stage === "customer_reported"
+          ? "Это не подтверждение оплаты. Проверьте Stripe и нажмите кнопку ниже."
+          : stage === "paid"
+            ? "Оплата подтверждена, заказ можно отгружать."
+            : null
+  return [
+    `<b>Статус: ${STATUS_LABELS[stage]}</b>`,
+    ...(hint ? [`<i>${hint}</i>`] : []),
+    ``,
+    body,
+    ``,
+    `<code>plreq:${escapeHtml(requestId)}</code>`,
+  ].join("\n")
+}
+
+function statusKeyboard(stage: PaymentLinkBotStage, requestId: string) {
+  if (stage !== "customer_reported") return { inline_keyboard: [] }
+  return {
+    inline_keyboard: [[{ text: "Подтвердить оплату", callback_data: `plpay:${requestId}` }]],
+  }
+}
+
+async function saveTelegramAnchors(
+  requestId: string,
+  anchors: { chatId: string; messageId: number; body: string }[],
+): Promise<void> {
+  const [row] = await db
+    .select({ history: manualTransferRequests.history })
+    .from(manualTransferRequests)
+    .where(eq(manualTransferRequests.id, requestId))
+    .limit(1)
+  if (!row) return
+  const history = Array.isArray(row.history) ? row.history : []
+  await db
+    .update(manualTransferRequests)
+    .set({
+      history: [
+        ...history,
+        {
+          at: new Date().toISOString(),
+          type: "telegram_posted" as const,
+          summary: "Заявка отправлена в Telegram",
+          telegramAnchors: anchors,
+          telegramStage: "awaiting_link" as const,
+        },
+      ],
+      updatedAt: new Date(),
+    })
+    .where(eq(manualTransferRequests.id, requestId))
+}
+
+export async function syncPaymentLinkTelegramStatus(
+  requestId: string,
+  stage: PaymentLinkBotStage,
+): Promise<void> {
+  const [row] = await db
+    .select()
+    .from(manualTransferRequests)
+    .where(eq(manualTransferRequests.id, requestId))
+    .limit(1)
+  if (!row || row.method !== "payment_link") return
+  const history = Array.isArray(row.history) ? row.history : []
+  const index = history.findIndex((event) => event.telegramAnchors && event.telegramAnchors.length > 0)
+  if (index < 0) return
+  const event = history[index]
+  const current = event.telegramStage ?? "awaiting_link"
+  if (current === "paid" || (stage !== "cancelled" && STATUS_RANK[stage] < STATUS_RANK[current])) return
+  const anchors = event.telegramAnchors ?? []
+  const advanced = stage !== current
+  for (const anchor of anchors) {
+    const edited = await telegramApi("editMessageText", {
+      chat_id: anchor.chatId,
+      message_id: anchor.messageId,
+      text: withStatus(anchor.body, stage, requestId),
+      parse_mode: "HTML",
+      disable_web_page_preview: true,
+      reply_markup: statusKeyboard(stage, requestId),
+    })
+    if (!edited.ok && !/not modified/i.test(edited.description ?? "")) {
+      console.error("[payment-link-bot] status edit failed:", edited.description)
+    }
+    if (advanced && (stage === "link_opened" || stage === "customer_reported" || stage === "link_sent" || stage === "paid")) {
+      await reply(
+        anchor.chatId,
+        stage === "customer_reported"
+          ? `<b>Статус:</b> ${STATUS_LABELS[stage]}\nНа исходном сообщении есть кнопка «Подтвердить оплату». Нажатие покупателя само по себе заказ не оплачивает.`
+          : `<b>Статус:</b> ${STATUS_LABELS[stage]}`,
+        anchor.messageId,
+      )
+    }
+  }
+  const nextHistory = history.map((item, itemIndex) =>
+    itemIndex === index ? { ...item, telegramStage: stage } : item,
+  )
+  await db
+    .update(manualTransferRequests)
+    .set({ history: nextHistory, updatedAt: new Date() })
+    .where(eq(manualTransferRequests.id, requestId))
+}
+
 export async function registerPaymentLinkWebhook(): Promise<{ ok: true } | { ok: false; error: string }> {
   const secret = paymentLinkWebhookSecret()
   if (!secret) return { ok: false, error: "Не задан секрет подписи webhook" }
   const result = await telegramApi("setWebhook", {
     url: webhookUrl(),
     secret_token: secret,
-    allowed_updates: ["message"],
+    allowed_updates: ["message", "callback_query"],
     drop_pending_updates: false,
   })
   return result.ok ? { ok: true } : { ok: false, error: result.description ?? "Не удалось подключить webhook" }
@@ -170,21 +308,27 @@ export async function notifyPaymentLinkRequest(input: {
       ...(input.customerNote ? [``, `<b>Комментарий:</b> ${escapeHtml(input.customerNote)}`] : []),
       ``,
       `Создайте ссылку в Stripe на эту сумму и <b>ответьте на это сообщение</b> одной HTTPS-ссылкой.`,
-      `Ссылка уйдёт покупателю в личный кабинет, на почту и в PDF-инвойс.`,
+      `Ссылка уйдёт покупателю в кабинет, на почту и в PDF. После оплаты он нажмёт «Я оплатил», и статус этой заявки обновится.`,
       operatorIds.length === 0
         ? `<i>Список операторов пуст. Ссылку пока не примет никто.</i>`
-        : `<i>Ответить ссылкой могут только разрешённые операторы.</i>`,
+        : `<i>Ответить ссылкой и подтвердить оплату могут только разрешённые операторы.</i>`,
     ].join("\n")
-
+    const anchors: { chatId: string; messageId: number; body: string }[] = []
     for (const chatId of chatIds) {
       const sent = await telegramApi("sendMessage", {
         chat_id: chatId,
-        text,
+        text: withStatus(text, "awaiting_link", input.requestId),
         parse_mode: "HTML",
         disable_web_page_preview: true,
       })
-      if (!sent.ok) console.error("[payment-link-bot] request not delivered:", sent.description)
+      const messageId = (sent.result as { message_id?: number } | undefined)?.message_id
+      if (!sent.ok || !messageId) {
+        console.error("[payment-link-bot] request not delivered:", sent.description)
+        continue
+      }
+      anchors.push({ chatId: String(chatId), messageId, body: text })
     }
+    if (anchors.length > 0) await saveTelegramAnchors(input.requestId, anchors)
   } catch (error) {
     console.error("[payment-link-bot] notify failed:", error instanceof Error ? error.message : "notify failed")
   }
@@ -216,7 +360,48 @@ function isAllowedOperator(userId: number | undefined): boolean {
   return operatorIds.includes(String(userId))
 }
 
+async function answerCallback(id: string, text: string): Promise<void> {
+  await telegramApi("answerCallbackQuery", { callback_query_id: id, text, show_alert: false }).catch(() => undefined)
+}
+
 export async function handlePaymentLinkTelegramUpdate(update: PaymentLinkTelegramUpdate): Promise<void> {
+  const callback = update.callback_query
+  if (callback?.data?.startsWith("plpay:")) {
+    const requestId = callback.data.slice("plpay:".length)
+    if (!/^mtr_[a-z0-9]+$/i.test(requestId)) {
+      await answerCallback(callback.id, "Заявка не найдена")
+      return
+    }
+    if (!isAllowedOperator(callback.from.id)) {
+      await answerCallback(callback.id, "Нет доступа")
+      return
+    }
+    const [target] = await db
+      .select({ method: manualTransferRequests.method, status: manualTransferRequests.status })
+      .from(manualTransferRequests)
+      .where(eq(manualTransferRequests.id, requestId))
+      .limit(1)
+    if (!target || target.method !== "payment_link") {
+      await answerCallback(callback.id, "Заявка Payment Link не найдена")
+      return
+    }
+    if (target.status === "paid") {
+      await answerCallback(callback.id, "Оплата уже подтверждена")
+      return
+    }
+    const confirmed = await updateManualTransferRequest({
+      requestId,
+      status: "paid",
+      syncOrderStatus: true,
+    })
+    if (!confirmed.ok) {
+      await answerCallback(callback.id, confirmed.error)
+      return
+    }
+    await answerCallback(callback.id, "Оплата подтверждена")
+    return
+  }
+
   const msg = update.message
   if (!msg || msg.from?.is_bot) return
   const text = (msg.text ?? msg.caption ?? "").trim()
@@ -292,13 +477,9 @@ export async function handlePaymentLinkTelegramUpdate(update: PaymentLinkTelegra
     await reply(msg.chat.id, `Ссылка не отправлена: ${escapeHtml(sent.error)}`, msg.message_id)
     return
   }
-  await reply(
-    msg.chat.id,
-    sent.emailSent
-      ? `Ссылка по заказу <b>${escapeHtml(row.orderNumber)}</b> ушла в личный кабинет, на почту и в PDF-инвойс.`
-      : `Ссылка сохранена в личном кабинете заказа <b>${escapeHtml(row.orderNumber)}</b>, но письмо не ушло. Проверьте почту.`,
-    msg.message_id,
-  )
+  if (!sent.emailSent) {
+    await reply(msg.chat.id, `Ссылка сохранена в кабинете, но письмо покупателю не ушло. Проверьте почту.`, msg.message_id)
+  }
 }
 
 export async function testPaymentLinkBot(): Promise<{ ok: true; message: string } | { ok: false; error: string }> {

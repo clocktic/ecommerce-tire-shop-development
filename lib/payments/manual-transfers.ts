@@ -27,6 +27,7 @@ import {
   isBankTransferMethod,
   isManualTransferMethod,
   parsePaymentLinkUrl,
+  paymentLinkCustomerCopy,
   isManualTransferStatus,
   MANUAL_METHOD_ADMIN_LABELS,
   MANUAL_STATUS_ADMIN_LABELS,
@@ -39,9 +40,20 @@ import {
   type ManualTransferSettings,
   type ManualTransferStatus,
 } from "@/lib/payments/manual-transfers-types"
+import { buildPaymentLinkOpenUrl } from "@/lib/payments/payment-link-track"
 import { sendTelegramNotification } from "@/lib/telegram"
 
 const SETTINGS_ROW_ID = "default"
+
+async function pingPaymentLinkBot(
+  requestId: string,
+  stage: "link_sent" | "customer_reported" | "paid" | "cancelled",
+): Promise<void> {
+  const { syncPaymentLinkTelegramStatus } = await import("@/lib/telegram-payment-link")
+  await syncPaymentLinkTelegramStatus(requestId, stage).catch((error: unknown) => {
+    console.error("[payment-link] telegram status failed:", error instanceof Error ? error.message : "status failed")
+  })
+}
 
 function cleanOpt(value: unknown, max = 500): string | null {
   if (typeof value !== "string") return null
@@ -97,6 +109,8 @@ function toRequestDTO(row: ManualTransferRequestRow): ManualTransferRequestDTO {
     requisiteSnapshot: row.requisiteSnapshot ?? null,
     paymentReference: row.paymentReference,
     paymentLinkUrl: row.paymentLinkUrl ?? null,
+    paymentLinkOpenUrl:
+      row.method === "payment_link" && row.paymentLinkUrl ? buildPaymentLinkOpenUrl(row.id) : null,
     paymentInstructions: row.paymentInstructions,
     detailsSentAt: row.detailsSentAt ? row.detailsSentAt.toISOString() : null,
     detailsSentCount: row.detailsSentCount,
@@ -760,8 +774,10 @@ export async function sendPaymentLink(input: {
   const store = emailStore(reqRow.market, reqRow.lang)
   const meta = localeMeta(store)
   const t = getManualTransferCopy(meta.content)
+  const payCopy = paymentLinkCustomerCopy(store.lang)
   const amountFormatted = formatPrice(reqRow.amountCents, reqRow.market as Market, meta.intlLocale)
   const methodTitle = t.methods.payment_link.title
+  const openUrl = buildPaymentLinkOpenUrl(reqRow.id) ?? paymentLinkUrl
   const base = `${COMPANY.url.replace(/\/$/, "")}/${store.market}/${store.lang}`
   const accountHref = reqRow.userId
     ? `${base}/account`
@@ -773,9 +789,9 @@ export async function sendPaymentLink(input: {
       method: "payment_link",
       status: reqRow.status === "paid" ? "paid" : "details_sent",
       reference: reqRow.orderNumber,
-      instructions,
-      paymentLinkUrl,
-      fields: [{ label: t.paymentLinkLabel, value: paymentLinkUrl }],
+      paymentLinkUrl: openUrl,
+      instructions: [instructions, payCopy.payNotice].filter(Boolean).join("\n\n"),
+      fields: [{ label: t.paymentLinkLabel, value: openUrl }],
     },
     {
       name: reqRow.customerName,
@@ -790,6 +806,7 @@ export async function sendPaymentLink(input: {
     subject: `${methodTitle} — ${reqRow.orderNumber} · ${COMPANY.tradingName}`,
     paragraphs: [
       `${reqRow.customerName}, your payment link for order ${reqRow.orderNumber} is ready.`,
+      payCopy.payNotice,
       t.viewDetailsInAccount,
       ...(invoiceAttachment ? [invoiceEmailNote(store.lang)] : []),
     ],
@@ -800,18 +817,19 @@ export async function sendPaymentLink(input: {
         methodLabel: methodTitle,
         amountFormatted,
         reference: reqRow.orderNumber,
-        fields: [{ label: t.paymentLinkLabel, value: paymentLinkUrl }],
+        fields: [{ label: t.paymentLinkLabel, value: openUrl }],
         instructions,
         amountTitle: t.amountLabel,
         referenceTitle: "Order",
         noteTitle: t.instructionsLabel,
       },
     },
-    cta: { label: t.payNowCta, href: paymentLinkUrl },
+    cta: { label: t.payNowCta, href: openUrl },
     signoff: `${t.viewDetailsInAccount} ${accountHref}`,
     copyStoreInbox: true,
   })
 
+  await pingPaymentLinkBot(reqRow.id, "link_sent")
   return { ok: true, emailSent, request: toRequestDTO(updated) }
 }
 
@@ -889,6 +907,10 @@ export async function updateManualTransferRequest(input: {
     }
   }
 
+  if (reqRow.method === "payment_link" && (nextStatus === "paid" || nextStatus === "cancelled")) {
+    await pingPaymentLinkBot(reqRow.id, nextStatus)
+  }
+
   return { ok: true, request: toRequestDTO(updated) }
 }
 
@@ -923,8 +945,12 @@ export async function markManualTransferReportedByCustomer(input: {
       at: now.toISOString(),
       type: "customer_reported",
       summary: note
-        ? `Клиент сообщил об отправке перевода: «${note}»`
-        : "Клиент нажал «Я отправил перевод»",
+        ? reqRow.method === "payment_link"
+          ? `Клиент нажал «Я оплатил»: «${note}»`
+          : `Клиент сообщил об отправке перевода: «${note}»`
+        : reqRow.method === "payment_link"
+          ? "Клиент нажал «Я оплатил»"
+          : "Клиент нажал «Я отправил перевод»",
     },
   ]
 
@@ -953,9 +979,11 @@ export async function markManualTransferReportedByCustomer(input: {
     sendStoreInboxMail({
       customerName: reqRow.customerName,
       customerEmail: reqRow.customerEmail,
-      subject: `[Перевод отправлен] ${reqRow.orderNumber} · ${methodLabel} · ${amountFormatted}`,
+      subject: `${reqRow.method === "payment_link" ? "[Я оплатил]" : "[Перевод отправлен]"} ${reqRow.orderNumber} · ${methodLabel} · ${amountFormatted}`,
       paragraphs: [
-        `Покупатель ${reqRow.customerName} (${reqRow.customerEmail}) сообщил, что отправил перевод по заказу ${reqRow.orderNumber}.`,
+        reqRow.method === "payment_link"
+          ? `Покупатель ${reqRow.customerName} (${reqRow.customerEmail}) нажал «Я оплатил» по заказу ${reqRow.orderNumber}. Это не подтверждение Stripe — проверьте оплату и подтвердите в Telegram или админке.`
+          : `Покупатель ${reqRow.customerName} (${reqRow.customerEmail}) сообщил, что отправил перевод по заказу ${reqRow.orderNumber}.`,
         `Метод: ${methodLabel}`,
         `Сумма: ${amountFormatted}`,
         ...(reqRow.paymentReference ? [`Комментарий к переводу: ${reqRow.paymentReference}`] : []),
@@ -963,9 +991,14 @@ export async function markManualTransferReportedByCustomer(input: {
       ],
       cta: { label: "Проверить в разделе «Переводы»", href: `${COMPANY.url}/admin/transfers` },
     }),
+    reqRow.method === "payment_link"
+      ? pingPaymentLinkBot(reqRow.id, "customer_reported")
+      : Promise.resolve(),
     sendTelegramNotification(
       [
-        `💸 <b>Клиент сообщил об отправке перевода</b>`,
+        reqRow.method === "payment_link"
+          ? `💳 <b>Покупатель нажал «Я оплатил»</b>`
+          : `💸 <b>Клиент сообщил об отправке перевода</b>`,
         `Заказ: <code>${reqRow.orderNumber}</code>`,
         `Метод: ${methodLabel}`,
         `Сумма: <b>${amountFormatted}</b>`,

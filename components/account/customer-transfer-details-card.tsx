@@ -29,6 +29,7 @@ import {
 import {
   formatRequisiteFieldsForDisplay,
   getManualTransferCopy,
+  paymentLinkCustomerCopy,
   type ManualTransferRequestDTO,
   type ManualTransferStatus,
 } from "@/lib/payments/manual-transfers-types"
@@ -129,6 +130,10 @@ export function CustomerTransferDetailsCard({
   const [isPending, startTransition] = useTransition()
 
   const methodInfo = t.methods[request.method]
+  const payCopy = request.method === "payment_link" ? paymentLinkCustomerCopy(lang) : null
+  const progressSteps = payCopy
+    ? PROGRESS_STEPS.map((step, index) => ({ ...step, label: payCopy.steps[index] ?? step.label }))
+    : PROGRESS_STEPS
   const visual = TRANSFER_METHOD_VISUALS[request.method]
   const fields = request.requisiteSnapshot
     ? formatRequisiteFieldsForDisplay(request.requisiteSnapshot)
@@ -248,7 +253,7 @@ export function CustomerTransferDetailsCard({
         {/* 4-Step Visual Progress Stepper */}
         {!isTerminalClosed && (
           <ol className="grid grid-cols-2 gap-2 sm:grid-cols-4" aria-label="Transfer progress">
-            {PROGRESS_STEPS.map((step, index) => {
+            {progressSteps.map((step, index) => {
               const stepNum = index + 1
               const isDone = stepNum < completedSteps || (stepNum === 4 && status === "paid")
               const isCurrent = stepNum === completedSteps && status !== "paid"
@@ -350,7 +355,7 @@ export function CustomerTransferDetailsCard({
             {status === "details_sent" && (
               <div className="flex flex-col gap-1 text-sm">
                 <p className="font-semibold text-foreground">{t.sentBoxTitle}</p>
-                <p className="leading-relaxed text-muted-foreground">{t.sentBoxBody}</p>
+                <p className="leading-relaxed text-muted-foreground">{payCopy?.sentBody ?? t.sentBoxBody}</p>
               </div>
             )}
 
@@ -360,7 +365,7 @@ export function CustomerTransferDetailsCard({
                   {t.paymentLinkLabel}
                 </span>
                 <a
-                  href={request.paymentLinkUrl}
+                  href={request.paymentLinkOpenUrl || request.paymentLinkUrl}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex h-10 items-center justify-center gap-2 rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground hover:opacity-90"
@@ -368,9 +373,7 @@ export function CustomerTransferDetailsCard({
                   <ExternalLink className="size-4" aria-hidden="true" />
                   {t.payNowCta}
                 </a>
-                <p className="break-all font-mono text-xs text-muted-foreground">
-                  {request.paymentLinkUrl}
-                </p>
+                <p className="text-xs leading-relaxed text-muted-foreground">{payCopy?.payNotice}</p>
               </div>
             )}
 
@@ -490,9 +493,8 @@ export function CustomerTransferDetailsCard({
                 <Separator />
                 <div className="flex flex-col gap-2.5">
                   <p className="text-xs font-medium text-muted-foreground">
-                    {request.method === "payment_link"
-                      ? "Finished paying through the link? Let our team know so we can verify and release your order faster:"
-                      : "Already completed the transfer in your bank app? Let our team know so we can verify and release your order faster:"}
+                    {payCopy?.reportPrompt ??
+                      "Already completed the transfer in your bank app? Let our team know so we can verify and release your order faster:"}
                   </p>
                   <div className="flex flex-col gap-2 sm:flex-row">
                     <input
@@ -514,7 +516,7 @@ export function CustomerTransferDetailsCard({
                       ) : (
                         <Send data-icon="inline-start" />
                       )}
-                      {request.method === "payment_link" ? t.reportPaidCta : t.reportSentCta}
+                      {payCopy?.reportCta ?? t.reportSentCta}
                     </Button>
                   </div>
                   {error && <p className="text-xs text-destructive">{error}</p>}
@@ -524,7 +526,7 @@ export function CustomerTransferDetailsCard({
 
             {reportedOk && (
               <p className="text-xs font-medium text-emerald-700 dark:text-emerald-400">
-                {t.reportSentSuccess}
+                {payCopy?.reportSuccess ?? t.reportSentSuccess}
               </p>
             )}
           </div>
