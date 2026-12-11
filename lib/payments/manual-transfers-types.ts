@@ -661,53 +661,62 @@ export function paymentLinkCustomerCopy(lang: string): {
 } {
   const copies = {
     en: {
-      sentBody: "Your payment link is ready. Pay the exact amount, then come back to this order and press “I paid”. That tells us to verify the payment. The order is released only after verification.",
-      payNotice: "After you pay, return to your order and press “I paid”. We verify the payment before releasing the order.",
+      sentBody: "Your payment link is ready. Before you pay, call your bank and ask them to allow this card payment. If the first attempt does not go through, call your bank before you try again. Then pay the exact amount, come back to this order, and press “I paid”. The order is released only after verification.",
+      payNotice: "Before you pay, call your bank and ask them to allow this card payment. If the first attempt does not go through, do not try again until you have called your bank. After you pay, return to your order and press “I paid”. We verify the payment before releasing the order.",
       reportPrompt: "Finished paying? Press “I paid” so we can verify it.",
       reportCta: "I paid",
       reportSuccess: "Thanks. We received your payment notice and will verify it.",
       steps: ["Order reserved", "Link sent", "I paid", "Confirmed"] as [string, string, string, string],
     },
     de: {
-      sentBody: "Ihr Zahlungslink ist bereit. Zahlen Sie den genauen Betrag und kehren Sie danach zu dieser Bestellung zurück, um „Ich habe bezahlt“ zu drücken. Die Bestellung wird erst nach Prüfung freigegeben.",
-      payNotice: "Nach der Zahlung kehren Sie zur Bestellung zurück und drücken „Ich habe bezahlt“. Wir prüfen die Zahlung, bevor die Bestellung freigegeben wird.",
+      sentBody: "Ihr Zahlungslink ist bereit. Rufen Sie vor der Zahlung Ihre Bank an und bitten Sie sie, diese Kartenzahlung freizugeben. Wenn der erste Versuch nicht durchgeht, rufen Sie Ihre Bank an, bevor Sie es erneut versuchen. Zahlen Sie danach den genauen Betrag und drücken Sie „Ich habe bezahlt“. Die Bestellung wird erst nach Prüfung freigegeben.",
+      payNotice: "Rufen Sie vor der Zahlung Ihre Bank an und bitten Sie sie, diese Kartenzahlung freizugeben. Wenn der erste Versuch nicht durchgeht, versuchen Sie es nicht erneut, bevor Sie Ihre Bank angerufen haben. Danach kehren Sie zur Bestellung zurück und drücken „Ich habe bezahlt“.",
       reportPrompt: "Zahlung abgeschlossen? Drücken Sie „Ich habe bezahlt“, damit wir sie prüfen können.",
       reportCta: "Ich habe bezahlt",
       reportSuccess: "Danke. Wir haben Ihre Zahlungsmitteilung erhalten und prüfen sie.",
       steps: ["Reserviert", "Link gesendet", "Ich habe bezahlt", "Bestätigt"] as [string, string, string, string],
     },
     fr: {
-      sentBody: "Votre lien de paiement est prêt. Payez le montant exact, puis revenez sur cette commande et appuyez sur « J’ai payé ». La commande n’est lancée qu’après vérification.",
-      payNotice: "Après le paiement, revenez sur votre commande et appuyez sur « J’ai payé ». Nous vérifions le paiement avant de lancer la commande.",
+      sentBody: "Votre lien de paiement est prêt. Avant de payer, appelez votre banque et demandez-lui d’autoriser ce paiement par carte. Si la première tentative ne passe pas, appelez votre banque avant de réessayer. Payez ensuite le montant exact et appuyez sur « J’ai payé ». La commande n’est lancée qu’après vérification.",
+      payNotice: "Avant de payer, appelez votre banque et demandez-lui d’autoriser ce paiement par carte. Si la première tentative ne passe pas, ne réessayez pas avant d’avoir appelé votre banque. Après le paiement, revenez sur votre commande et appuyez sur « J’ai payé ».",
       reportPrompt: "Paiement terminé ? Appuyez sur « J’ai payé » pour que nous le vérifiions.",
       reportCta: "J’ai payé",
       reportSuccess: "Merci. Nous avons reçu votre avis de paiement et allons le vérifier.",
       steps: ["Réservée", "Lien envoyé", "J’ai payé", "Confirmé"] as [string, string, string, string],
     },
     it: {
-      sentBody: "Il link di pagamento è pronto. Paga l’importo esatto, poi torna su questo ordine e premi «Ho pagato». L’ordine parte solo dopo la verifica.",
-      payNotice: "Dopo il pagamento torna all’ordine e premi «Ho pagato». Verifichiamo il pagamento prima di evadere l’ordine.",
+      sentBody: "Il link di pagamento è pronto. Prima di pagare, chiama la tua banca e chiedi di autorizzare questo pagamento con carta. Se il primo tentativo non va a buon fine, chiama la banca prima di riprovare. Poi paga l’importo esatto e premi «Ho pagato». L’ordine parte solo dopo la verifica.",
+      payNotice: "Prima di pagare, chiama la tua banca e chiedi di autorizzare questo pagamento con carta. Se il primo tentativo non va a buon fine, non riprovare prima di aver chiamato la banca. Dopo il pagamento torna all’ordine e premi «Ho pagato».",
       reportPrompt: "Pagamento completato? Premi «Ho pagato» così possiamo verificarlo.",
       reportCta: "Ho pagato",
       reportSuccess: "Grazie. Abbiamo ricevuto la tua segnalazione e la verificheremo.",
       steps: ["Riservato", "Link inviato", "Ho pagato", "Confermato"] as [string, string, string, string],
     },
     es: {
-      sentBody: "Tu enlace de pago está listo. Paga el importe exacto y vuelve a este pedido para pulsar «Ya pagué». El pedido se libera solo después de la verificación.",
-      payNotice: "Después de pagar, vuelve a tu pedido y pulsa «Ya pagué». Verificamos el pago antes de liberar el pedido.",
+      sentBody: "Tu enlace de pago está listo. Antes de pagar, llama a tu banco y pide que autoricen este pago con tarjeta. Si el primer intento no pasa, llama a tu banco antes de volver a intentarlo. Después paga el importe exacto y pulsa «Ya pagué». El pedido se libera solo después de la verificación.",
+      payNotice: "Antes de pagar, llama a tu banco y pide que autoricen este pago con tarjeta. Si el primer intento no pasa, no lo intentes de nuevo hasta haber llamado a tu banco. Después de pagar, vuelve a tu pedido y pulsa «Ya pagué».",
       reportPrompt: "¿Ya pagaste? Pulsa «Ya pagué» para que lo verifiquemos.",
       reportCta: "Ya pagué",
       reportSuccess: "Gracias. Recibimos tu aviso de pago y lo verificaremos.",
       steps: ["Reservado", "Enlace enviado", "Ya pagué", "Confirmado"] as [string, string, string, string],
     },
     nl: {
-      sentBody: "Uw betaallink is klaar. Betaal het exacte bedrag en keer daarna terug naar deze bestelling om op „Ik heb betaald” te drukken. De bestelling wordt pas na controle vrijgegeven.",
-      payNotice: "Keer na het betalen terug naar uw bestelling en druk op „Ik heb betaald”. We controleren de betaling voordat de bestelling wordt vrijgegeven.",
+      sentBody: "Uw betaallink is klaar. Bel vóór het betalen uw bank en vraag om deze kaartbetaling toe te staan. Als de eerste poging niet lukt, bel dan uw bank voordat u het opnieuw probeert. Betaal daarna het exacte bedrag en druk op „Ik heb betaald”. De bestelling wordt pas na controle vrijgegeven.",
+      payNotice: "Bel vóór het betalen uw bank en vraag om deze kaartbetaling toe te staan. Als de eerste poging niet lukt, probeer het niet opnieuw voordat u uw bank hebt gebeld. Keer daarna terug naar uw bestelling en druk op „Ik heb betaald”.",
       reportPrompt: "Betaling gedaan? Druk op „Ik heb betaald” zodat we die kunnen controleren.",
       reportCta: "Ik heb betaald",
       reportSuccess: "Bedankt. We hebben uw betalingsmelding ontvangen en controleren die.",
       steps: ["Gereserveerd", "Link verzonden", "Ik heb betaald", "Bevestigd"] as [string, string, string, string],
     },
   }
-  return copies[lang as keyof typeof copies] ?? copies.en
+  const es419 = {
+    ...copies.es,
+    sentBody: "Su enlace de pago está listo. Antes de pagar, llame a su banco y pida que autoricen este pago con tarjeta. Si el primer intento no pasa, llame a su banco antes de intentarlo de nuevo. Después pague el importe exacto y pulse «Ya pagué». El pedido se libera solo después de la verificación.",
+    payNotice: "Antes de pagar, llame a su banco y pida que autoricen este pago con tarjeta. Si el primer intento no pasa, no lo intente de nuevo hasta haber llamado a su banco. Después de pagar, vuelva a su pedido y pulse «Ya pagué».",
+    reportPrompt: "¿Ya pagó? Pulse «Ya pagué» para que lo verifiquemos.",
+    reportCta: "Ya pagué",
+    reportSuccess: "Gracias. Recibimos su aviso de pago y lo verificaremos.",
+    steps: ["Reservado", "Enlace enviado", "Ya pagué", "Confirmado"] as [string, string, string, string],
+  }
+  return copies[lang as keyof typeof copies] ?? (lang === "es-419" ? es419 : copies.en)
 }
