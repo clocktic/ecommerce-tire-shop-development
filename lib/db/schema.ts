@@ -172,6 +172,25 @@ export const chatMessages = pgTable("chat_messages", {
   createdAt: timestamp("created_at").notNull().defaultNow(),
 })
 
+export const quickbooksConnection = pgTable("quickbooks_connection", {
+  id: text("id").primaryKey(),
+  realmId: text("realm_id"),
+  accessToken: text("access_token"),
+  refreshToken: text("refresh_token"),
+  accessExpiresAt: timestamp("access_expires_at"),
+  environment: text("environment").notNull().default("sandbox"),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+})
+
+export const quickbooksInvoices = pgTable("quickbooks_invoices", {
+  orderId: text("order_id").primaryKey(),
+  orderNumber: text("order_number").notNull(),
+  invoiceId: text("invoice_id"),
+  invoiceUrl: text("invoice_url"),
+  error: text("error"),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+})
+
 export const googleAdsConfig = pgTable("google_ads_config", {
   id: text("id").primaryKey(),
   oauthClientId: text("oauth_client_id"),
