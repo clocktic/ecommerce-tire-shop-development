@@ -47,7 +47,7 @@ export default async function AdminPaymentsPage({
           <p className="text-xs text-muted-foreground">
             {quickbooks.connected
               ? `Компания ${quickbooks.realmId}. Среда ${quickbooks.environment}. На каждый новый заказ US создаётся инвойс.`
-              : `Сначала в Intuit добавь redirect ${quickbooks.redirectUri}, потом нажми подключить. Пока приложение In development, инвойсы идут в sandbox, не в живой Payments.`}
+              : `Сначала на вкладке Production в Intuit добавь redirect ${quickbooks.redirectUri}, потом подключи живую компанию. Старое sandbox-подключение больше не используется.`}
           </p>
           {notice && <p className="text-xs font-medium text-foreground">{notice}</p>}
         </div>

@@ -5,7 +5,7 @@ import { desc, eq } from "drizzle-orm"
 import { db } from "@/lib/db"
 import { quickbooksConnection, quickbooksInvoices } from "@/lib/db/schema"
 
-const CLIENT_ID = "ABHY61QiGipNgkmYf4835meXUMtj9C92q6Bzi7XJzzkICBqY83"
+const CLIENT_ID = "ABtCoIuvIvqz9wnJ6zFIOoFWSHnuacA57bpWvJ0taYB6N61lza"
 const REDIRECT_URI = "https://tiresshop.net/api/quickbooks/callback"
 const ITEM_NAME = "Tire order"
 const CONNECTION_ID = "default"
@@ -17,11 +17,11 @@ function clientId() {
 }
 
 function clientSecret() {
-  return process.env.Secret_2?.trim() || ""
+  return process.env.Secret_3?.trim() || ""
 }
 
 function environment() {
-  return process.env.QUICKBOOKS_ENV?.trim() === "production" ? "production" : "sandbox"
+  return process.env.QUICKBOOKS_ENV?.trim() === "sandbox" ? "sandbox" : "production"
 }
 
 function apiBase() {
@@ -140,7 +140,8 @@ async function connection() {
     .from(quickbooksConnection)
     .where(eq(quickbooksConnection.id, CONNECTION_ID))
     .limit(1)
-  return row ?? null
+  if (!row || row.environment !== environment()) return null
+  return row
 }
 
 async function refreshAccessToken(row: Connection) {
