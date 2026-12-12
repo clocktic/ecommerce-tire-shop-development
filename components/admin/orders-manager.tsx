@@ -109,6 +109,16 @@ function OrderDetail({ order }: { order: AdminOrder }) {
               .join(", ")}
           </p>
           <p className="text-xs text-muted-foreground">{order.userId ? "Покупатель с аккаунтом" : "Гостевой заказ"}</p>
+          {order.quickbooksInvoiceUrl && (
+            <a
+              href={order.quickbooksInvoiceUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="text-sm font-medium text-primary underline-offset-2 hover:underline"
+            >
+              Инвойс QuickBooks
+            </a>
+          )}
         </section>
 
         <section className="flex flex-col gap-1">

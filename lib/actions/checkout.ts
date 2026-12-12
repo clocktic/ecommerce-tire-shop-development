@@ -38,6 +38,7 @@ import {
   type ManualTransferMethod,
 } from "@/lib/payments/manual-transfers-types"
 import { COMPANY } from "@/lib/company"
+import { createQuickBooksInvoiceForOrder } from "@/lib/quickbooks"
 import { POLICIES } from "@/lib/policies"
 import { notifyTelegramNewOrder } from "@/lib/telegram"
 import { notifyPaymentLinkRequest } from "@/lib/telegram-payment-link"
@@ -216,6 +217,17 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResu
     ]),
   })
   await db.insert(orderItems).values(items)
+
+  if (store.market === "us") {
+    void createQuickBooksInvoiceForOrder({
+      orderId,
+      orderNumber,
+      email,
+      customerName: `${fields.firstName} ${fields.lastName}`,
+      totalCents,
+      itemSummary: items.map((item) => `${item.quantity} x ${item.productName}`).join(", "),
+    })
+  }
 
   let requisitesAutoSent = false
   let paymentLinkRequestId: string | null = null
