@@ -172,7 +172,7 @@ async function refreshAccessToken(row: Connection) {
     accessExpiresAt: new Date(Date.now() + (json.expires_in ?? 3600) * 1000),
     updatedAt: new Date(),
   }
-  await saveConnection(next)
+  await saveConnection({ ...next, realmId: row.realmId })
   return next
 }
 
