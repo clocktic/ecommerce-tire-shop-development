@@ -1,11 +1,10 @@
 import { Suspense } from "react"
-import Image from "next/image"
 import { ArrowUpRight } from "lucide-react"
 import { ScamAdviserLogo } from "@/components/layout/scamadviser-logo"
 import { StampedBadge, StampedBadgeCard } from "@/components/layout/stamped-badge"
 import type { Store } from "@/lib/i18n"
 import { COMPANY } from "@/lib/company"
-import { getCheckShopScore, getScamAdviserScore } from "@/lib/trust-scores"
+import { getScamAdviserScore } from "@/lib/trust-scores"
 
 type Score = { score: number; verdict: string } | null
 
@@ -15,17 +14,6 @@ function scoreTone(score: number | null) {
   if (score >= 60) return { text: "text-lime-500", bar: "bg-lime-500" }
   if (score >= 40) return { text: "text-amber-500", bar: "bg-amber-500" }
   return { text: "text-red-500", bar: "bg-red-500" }
-}
-
-function CheckShopMark() {
-  return (
-    <span className="flex min-w-0 items-center gap-1">
-      <Image src="/images/trust/checkshop.svg" alt="" width={16} height={16} className="size-4 shrink-0" />
-      <span className="truncate text-[13px] font-bold leading-none tracking-tight text-secondary-foreground">
-        CheckShop<span className="text-emerald-500">.eu</span>
-      </span>
-    </span>
-  )
 }
 
 function BadgeCard({
@@ -84,18 +72,8 @@ const scamAdviser = {
   logo: <ScamAdviserLogo className="h-4 w-auto max-w-[calc(100%-1.25rem)] text-secondary-foreground" />,
 }
 
-const checkShop = {
-  name: "CheckShop.eu",
-  href: `https://checkshop.eu/shop/${COMPANY.domain}`,
-  logo: <CheckShopMark />,
-}
-
 async function ScamAdviserBadge() {
   return <BadgeCard {...scamAdviser} result={await getScamAdviserScore()} />
-}
-
-async function CheckShopBadge() {
-  return <BadgeCard {...checkShop} result={await getCheckShopScore()} />
 }
 
 export function TrustBadges({ ariaLabel, store }: { ariaLabel: string; store: Store }) {
@@ -106,14 +84,9 @@ export function TrustBadges({ ariaLabel, store }: { ariaLabel: string; store: St
           <StampedBadge store={store} />
         </Suspense>
       </li>
-      <li className="min-w-0">
+      <li className="col-span-2 min-w-0 sm:col-span-1">
         <Suspense fallback={<BadgeCard {...scamAdviser} result={null} />}>
           <ScamAdviserBadge />
-        </Suspense>
-      </li>
-      <li className="min-w-0">
-        <Suspense fallback={<BadgeCard {...checkShop} result={null} />}>
-          <CheckShopBadge />
         </Suspense>
       </li>
     </ul>
