@@ -165,18 +165,23 @@ const loadStampedReviewsSnapshot = unstable_cache(
     )
     const candidates = [first, ...rest]
       .flatMap((page) => page.results ?? [])
-      .map((row) => normalize(row.review))
-      .filter((review): review is StampedReview => Boolean(review))
-      .sort((a, b) => b.rating - a.rating || b.date.localeCompare(a.date) || b.id - a.id)
+      .flatMap((row) => {
+        const review = normalize(row.review)
+        if (!review) return []
+        // Dedupe on the full Stamped name. The storefront only shows "Larry P.",
+        // and that initial collides across different buyers of the same product.
+        const authorKey = `${review.productSlug}::${(row.review.author ?? "").trim().toLowerCase().replace(/\s+/g, " ")}`
+        return [{ review, authorKey }]
+      })
+      .sort((a, b) => b.review.rating - a.review.rating || b.review.date.localeCompare(a.review.date) || b.review.id - a.review.id)
 
     const seenIds = new Set<number>()
     const seenProductAuthors = new Set<string>()
     const seenBodies = new Set<string>()
 
     return candidates
-      .filter((review) => {
+      .filter(({ review, authorKey }) => {
         if (seenIds.has(review.id)) return false
-        const authorKey = `${review.productSlug}::${review.author.toLowerCase()}`
         const normalizedBody = review.body.toLowerCase().replace(/\s+/g, " ").trim()
         const bodyKey = normalizedBody || `${review.productSlug}::${review.title.toLowerCase()}`
         if (seenProductAuthors.has(authorKey) || seenBodies.has(bodyKey)) return false
@@ -185,9 +190,10 @@ const loadStampedReviewsSnapshot = unstable_cache(
         seenBodies.add(bodyKey)
         return true
       })
+      .map(({ review }) => review)
       .sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id)
   },
-  ["stamped-reviews-snapshot-v4"],
+  ["stamped-reviews-snapshot-v5"],
   { revalidate: 300, tags: [STAMPED_REVIEWS_TAG] },
 )
 
