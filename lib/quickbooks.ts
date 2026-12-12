@@ -289,9 +289,9 @@ export async function createQuickBooksInvoiceForOrder(input: {
   customerName: string
   totalCents: number
   itemSummary: string
-}) {
+}): Promise<{ url: string | null; created: boolean }> {
   const row = await authorizedConnection()
-  if (!row?.accessToken) return
+  if (!row?.accessToken) return { url: null, created: false }
   try {
     const [customerId, itemId] = await Promise.all([
       findOrCreateCustomer(row, input.email, input.customerName),
@@ -352,6 +352,7 @@ export async function createQuickBooksInvoiceForOrder(input: {
           updatedAt: new Date(),
         },
       })
+    return { url: invoiceUrl, created: Boolean(invoiceId) }
   } catch (error) {
     const message = error instanceof Error ? error.message : "QuickBooks invoice failed"
     console.error("[quickbooks] invoice failed:", input.orderNumber, message)
@@ -367,5 +368,6 @@ export async function createQuickBooksInvoiceForOrder(input: {
         target: quickbooksInvoices.orderId,
         set: { error: message.slice(0, 500), updatedAt: new Date() },
       })
+    return { url: null, created: false }
   }
 }

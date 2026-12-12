@@ -31,7 +31,9 @@ import {
   createManualTransferRequest,
   getManualTransferSettings,
   issueDefaultBankRequisites,
+  sendPaymentLink,
 } from "@/lib/payments/manual-transfers"
+import { paymentLinkChannel } from "@/lib/payments/payment-link-route"
 import {
   getEnabledManualTransferMethods,
   MANUAL_METHOD_ADMIN_LABELS,
@@ -190,6 +192,12 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResu
     !manualMethod &&
     isMethodEnabledForMarket(paymentSettings, "sepa", store.market) &&
     input.paymentProvider === "sepa"
+  const paymentRoute =
+    manualMethod === "payment_link" && store.market === "us"
+      ? paymentLinkChannel(orderNumber)
+      : manualMethod === "payment_link"
+        ? "telegram"
+        : null
 
   await db.insert(orders).values({
     id: orderId,
@@ -214,23 +222,15 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResu
       discountCents > 0 ? "member_discount_7pct" : null,
       isSepa ? SEPA_NOTE_TAG : null,
       manualMethod ? `manual_transfer:${manualMethod}` : null,
+      paymentRoute ? `payment_route:${paymentRoute}` : null,
     ]),
   })
   await db.insert(orderItems).values(items)
 
-  if (store.market === "us") {
-    void createQuickBooksInvoiceForOrder({
-      orderId,
-      orderNumber,
-      email,
-      customerName: `${fields.firstName} ${fields.lastName}`,
-      totalCents,
-      itemSummary: items.map((item) => `${item.quantity} x ${item.productName}`).join(", "),
-    })
-  }
-
   let requisitesAutoSent = false
   let paymentLinkRequestId: string | null = null
+  let quickbooksLinkSent = false
+  let quickbooksInvoiceWithoutLink = false
   if (manualMethod) {
     const created = await createManualTransferRequest({
       orderId,
@@ -247,7 +247,29 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResu
       customerNote: text(input.manualTransferNote, 500) || null,
     })
     if (manualMethod === "payment_link") {
-      paymentLinkRequestId = created.id
+      if (paymentRoute === "quickbooks") {
+        const invoice = await createQuickBooksInvoiceForOrder({
+          orderId,
+          orderNumber,
+          email,
+          customerName: `${fields.firstName} ${fields.lastName}`,
+          totalCents,
+          itemSummary: items.map((item) => `${item.quantity} x ${item.productName}`).join(", "),
+        })
+        if (invoice.url) {
+          const sent = await sendPaymentLink({
+            requestId: created.id,
+            paymentLinkUrl: invoice.url,
+            adminNotes: "Автоматическая ссылка QuickBooks",
+          })
+          quickbooksLinkSent = sent.ok
+          requisitesAutoSent = sent.ok && sent.emailSent
+        } else if (invoice.created) {
+          quickbooksInvoiceWithoutLink = true
+          console.error("[quickbooks] invoice created without a payment link:", orderNumber)
+        }
+      }
+      if (!quickbooksLinkSent && !quickbooksInvoiceWithoutLink) paymentLinkRequestId = created.id
     } else {
       const issued = await issueDefaultBankRequisites(created.id).catch((error: unknown) => {
         console.error("[transfers] auto requisites failed:", error)
@@ -385,9 +407,15 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResu
         : `[Новый заказ] ${orderNumber} — ${formattedTotal} (${store.market.toUpperCase()})`,
       paragraphs: [
         manualMethod
-          ? requisitesAutoSent
+          ? quickbooksLinkSent
+            ? `Покупателю автоматически отправлена ссылка QuickBooks по заказу ${orderNumber} на сумму ${formattedTotal}. В Telegram-бот заявка не уходила.`
+            : quickbooksInvoiceWithoutLink
+              ? `Инвойс QuickBooks по заказу ${orderNumber} создан, но ссылка на оплату не пришла. В Telegram-бот заявка не уходила, чтобы не было двух оплат.`
+            : requisitesAutoSent
             ? `Покупателю автоматически отправлены реквизиты (${MANUAL_METHOD_ADMIN_LABELS[manualMethod]}) и PDF-инвойс по заказу ${orderNumber} на сумму ${formattedTotal}.`
-            : `Покупатель запросил реквизиты для оплаты (${MANUAL_METHOD_ADMIN_LABELS[manualMethod]}) по заказу ${orderNumber} на сумму ${formattedTotal}. Автоотправка не выполнена — выдайте реквизиты вручную.`
+            : paymentLinkRequestId
+              ? `Заказ ${orderNumber} на сумму ${formattedTotal} ушёл в Telegram-бот. Ссылку пришлёт оператор.`
+              : `Покупатель запросил реквизиты для оплаты (${MANUAL_METHOD_ADMIN_LABELS[manualMethod]}) по заказу ${orderNumber} на сумму ${formattedTotal}. Автоотправка не выполнена — выдайте реквизиты вручную.`
           : `Оформлен новый заказ ${orderNumber} на сумму ${formattedTotal}.`,
         `Покупатель: ${fields.firstName} ${fields.lastName} <${email}>`,
         `Телефон: ${fields.phone}`,
