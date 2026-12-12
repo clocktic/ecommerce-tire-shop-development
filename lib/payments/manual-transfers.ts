@@ -9,6 +9,7 @@ import {
   manualTransferSettings,
   orderItems,
   orders,
+  quickbooksInvoices,
   type ManualTransferRequestRow,
   type ManualTransferRequisiteRow,
 } from "@/lib/db/schema"
@@ -119,10 +120,54 @@ function toRequestDTO(row: ManualTransferRequestRow): ManualTransferRequestDTO {
       : null,
     paidAt: row.paidAt ? row.paidAt.toISOString() : null,
     adminNotes: row.adminNotes,
+    autoConfirm: false,
     history: Array.isArray(row.history) ? row.history : [],
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   }
+}
+
+async function quickBooksOrderIds(orderIds: string[]): Promise<Set<string>> {
+  if (orderIds.length === 0) return new Set()
+  const rows = await db
+    .select({ orderId: quickbooksInvoices.orderId, invoiceId: quickbooksInvoices.invoiceId })
+    .from(quickbooksInvoices)
+    .where(inArray(quickbooksInvoices.orderId, orderIds))
+  return new Set(rows.filter((row) => row.invoiceId).map((row) => row.orderId))
+}
+
+function withAutoConfirm(dto: ManualTransferRequestDTO, linked: boolean): ManualTransferRequestDTO {
+  return linked ? { ...dto, autoConfirm: true } : dto
+}
+
+export async function confirmQuickBooksPayment(orderId: string) {
+  const [reqRow] = await db
+    .select()
+    .from(manualTransferRequests)
+    .where(eq(manualTransferRequests.orderId, orderId))
+    .orderBy(desc(manualTransferRequests.createdAt))
+    .limit(1)
+  if (!reqRow || reqRow.status === "paid" || reqRow.status === "cancelled") return
+  await updateManualTransferRequest({
+    requestId: reqRow.id,
+    status: "paid",
+    syncOrderStatus: true,
+    paymentMethod: "QuickBooks",
+  })
+}
+
+async function syncQuickBooksRequest(row: ManualTransferRequestRow): Promise<ManualTransferRequestRow> {
+  if (row.method !== "payment_link" || row.status === "paid" || row.status === "cancelled") return row
+  const { syncQuickBooksInvoiceForOrder } = await import("@/lib/quickbooks")
+  const paid = await syncQuickBooksInvoiceForOrder(row.orderId).catch(() => false)
+  if (!paid) return row
+  await confirmQuickBooksPayment(row.orderId)
+  const [fresh] = await db
+    .select()
+    .from(manualTransferRequests)
+    .where(eq(manualTransferRequests.id, row.id))
+    .limit(1)
+  return fresh ?? row
 }
 
 // ---------- Settings ----------
@@ -416,7 +461,10 @@ export async function getManualTransferRequestByOrderId(
       .where(eq(manualTransferRequests.orderId, orderId))
       .orderBy(desc(manualTransferRequests.createdAt))
       .limit(1)
-    return row ? toRequestDTO(row) : null
+    if (!row) return null
+    const current = await syncQuickBooksRequest(row)
+    const linked = (await quickBooksOrderIds([current.orderId])).has(current.orderId)
+    return withAutoConfirm(toRequestDTO(current), linked)
   } catch {
     return null
   }
@@ -434,7 +482,10 @@ export async function getManualTransferRequestByOrderNumber(
       .where(eq(manualTransferRequests.orderNumber, normalized))
       .orderBy(desc(manualTransferRequests.createdAt))
       .limit(1)
-    return row ? toRequestDTO(row) : null
+    if (!row) return null
+    const current = await syncQuickBooksRequest(row)
+    const linked = (await quickBooksOrderIds([current.orderId])).has(current.orderId)
+    return withAutoConfirm(toRequestDTO(current), linked)
   } catch {
     return null
   }
@@ -451,10 +502,14 @@ export async function getManualTransferRequestsForOrderIds(
       .where(inArray(manualTransferRequests.orderId, orderIds))
       .orderBy(desc(manualTransferRequests.createdAt))
     const map: Record<string, ManualTransferRequestDTO> = {}
+    const currentRows: ManualTransferRequestRow[] = []
     for (const row of rows) {
-      if (!map[row.orderId]) {
-        map[row.orderId] = toRequestDTO(row)
-      }
+      if (currentRows.some((item) => item.orderId === row.orderId)) continue
+      currentRows.push(await syncQuickBooksRequest(row))
+    }
+    const linked = await quickBooksOrderIds(currentRows.map((row) => row.orderId))
+    for (const row of currentRows) {
+      map[row.orderId] = withAutoConfirm(toRequestDTO(row), linked.has(row.orderId))
     }
     return map
   } catch {
@@ -775,6 +830,9 @@ export async function sendPaymentLink(input: {
   const meta = localeMeta(store)
   const t = getManualTransferCopy(meta.content)
   const payCopy = paymentLinkCustomerCopy(store.lang)
+  const autoNotice =
+    "After you pay, QuickBooks confirms the payment automatically. You do not need to press “I paid”."
+  const notice = reqRow.adminNotes?.includes("QuickBooks") ? autoNotice : payCopy.payNotice
   const amountFormatted = formatPrice(reqRow.amountCents, reqRow.market as Market, meta.intlLocale)
   const methodTitle = t.methods.payment_link.title
   const openUrl = buildPaymentLinkOpenUrl(reqRow.id) ?? paymentLinkUrl
@@ -790,7 +848,7 @@ export async function sendPaymentLink(input: {
       status: reqRow.status === "paid" ? "paid" : "details_sent",
       reference: reqRow.orderNumber,
       paymentLinkUrl: openUrl,
-      instructions: [instructions, payCopy.payNotice].filter(Boolean).join("\n\n"),
+      instructions: [instructions, notice].filter(Boolean).join("\n\n"),
       fields: [{ label: t.paymentLinkLabel, value: openUrl }],
     },
     {
@@ -806,7 +864,7 @@ export async function sendPaymentLink(input: {
     subject: `${methodTitle} — ${reqRow.orderNumber} · ${COMPANY.tradingName}`,
     paragraphs: [
       `${reqRow.customerName}, your payment link for order ${reqRow.orderNumber} is ready.`,
-      payCopy.payNotice,
+      notice,
       t.viewDetailsInAccount,
       ...(invoiceAttachment ? [invoiceEmailNote(store.lang)] : []),
     ],
@@ -840,6 +898,7 @@ export async function updateManualTransferRequest(input: {
   status?: ManualTransferStatus
   adminNotes?: string | null
   syncOrderStatus?: boolean
+  paymentMethod?: string
 }): Promise<{ ok: true; request: ManualTransferRequestDTO } | { ok: false; error: string }> {
   const [reqRow] = await db
     .select()
@@ -897,7 +956,7 @@ export async function updateManualTransferRequest(input: {
         ]
       await confirmOrderPayment({
         orderId: reqRow.orderId,
-        paymentMethod: `${methodLabel} (подтверждено в админке)`,
+        paymentMethod: input.paymentMethod ?? `${methodLabel} (подтверждено в админке)`,
       })
     } else if (nextStatus === "cancelled") {
       await db
@@ -934,6 +993,9 @@ export async function markManualTransferReportedByCustomer(input: {
 
   if (!reqRow) {
     return { ok: false, error: "Transfer request is not awaiting confirmation" }
+  }
+  if ((await quickBooksOrderIds([reqRow.orderId])).has(reqRow.orderId)) {
+    return { ok: false, error: "This payment is confirmed automatically" }
   }
 
   const now = new Date()

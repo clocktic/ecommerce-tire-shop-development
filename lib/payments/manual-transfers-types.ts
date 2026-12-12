@@ -130,6 +130,7 @@ export interface ManualTransferRequestDTO {
   customerReportedPaidAt: string | null
   paidAt: string | null
   adminNotes: string | null
+  autoConfirm: boolean
   history: ManualTransferHistoryEvent[]
   createdAt: string
   updatedAt: string

@@ -371,3 +371,71 @@ export async function createQuickBooksInvoiceForOrder(input: {
     return { url: null, created: false }
   }
 }
+
+export function verifyQuickBooksWebhook(rawBody: string, signature: string | null) {
+  const token = process.env.QUICKBOOKS_WEBHOOK_VERIFIER?.trim()
+  if (!token || !signature) return false
+  const expected = crypto.createHmac("sha256", token).update(rawBody).digest("base64")
+  const received = Buffer.from(signature)
+  const computed = Buffer.from(expected)
+  return received.length === computed.length && crypto.timingSafeEqual(received, computed)
+}
+
+async function invoiceIsPaid(invoiceId: string) {
+  const row = await authorizedConnection()
+  if (!row?.accessToken) return false
+  const read = await qbo<{ Invoice?: { Balance?: number } }>(row, `/invoice/${invoiceId}`, {
+    method: "GET",
+  })
+  return Number(read.Invoice?.Balance ?? 1) <= 0
+}
+
+export async function syncQuickBooksInvoiceForOrder(orderId: string): Promise<boolean> {
+  const [invoice] = await db
+    .select({ invoiceId: quickbooksInvoices.invoiceId })
+    .from(quickbooksInvoices)
+    .where(eq(quickbooksInvoices.orderId, orderId))
+    .limit(1)
+  if (!invoice?.invoiceId) return false
+  return invoiceIsPaid(invoice.invoiceId)
+}
+
+export async function paidOrderIdsFromQuickBooksEvent(payload: unknown): Promise<string[]> {
+  const notifications = (payload as { eventNotifications?: unknown }).eventNotifications
+  if (!Array.isArray(notifications)) return []
+  const invoiceIds = new Set<string>()
+  for (const notification of notifications) {
+    const entities = (notification as { dataChangeEvent?: { entities?: unknown } }).dataChangeEvent
+      ?.entities
+    if (!Array.isArray(entities)) continue
+    for (const entity of entities) {
+      const name = (entity as { name?: string }).name
+      const id = (entity as { id?: string }).id
+      if (!id) continue
+      if (name === "Invoice") invoiceIds.add(id)
+      if (name === "Payment") {
+        const row = await authorizedConnection()
+        if (!row?.accessToken) continue
+        const payment = await qbo<{
+          Payment?: { Line?: { LinkedTxn?: { TxnId?: string; TxnType?: string }[] }[] }
+        }>(row, `/payment/${id}`, { method: "GET" }).catch(() => null)
+        for (const line of payment?.Payment?.Line ?? []) {
+          for (const txn of line.LinkedTxn ?? []) {
+            if (txn.TxnType === "Invoice" && txn.TxnId) invoiceIds.add(txn.TxnId)
+          }
+        }
+      }
+    }
+  }
+  const paid: string[] = []
+  for (const invoiceId of invoiceIds) {
+    if (!(await invoiceIsPaid(invoiceId).catch(() => false))) continue
+    const [match] = await db
+      .select({ orderId: quickbooksInvoices.orderId })
+      .from(quickbooksInvoices)
+      .where(eq(quickbooksInvoices.invoiceId, invoiceId))
+      .limit(1)
+    if (match) paid.push(match.orderId)
+  }
+  return paid
+}

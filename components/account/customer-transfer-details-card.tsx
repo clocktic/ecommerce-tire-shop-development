@@ -132,7 +132,10 @@ export function CustomerTransferDetailsCard({
   const methodInfo = t.methods[request.method]
   const payCopy = request.method === "payment_link" ? paymentLinkCustomerCopy(lang) : null
   const progressSteps = payCopy
-    ? PROGRESS_STEPS.map((step, index) => ({ ...step, label: payCopy.steps[index] ?? step.label }))
+    ? PROGRESS_STEPS.map((step, index) => ({
+        ...step,
+        label: request.autoConfirm && index === 2 ? "Confirmed automatically" : payCopy.steps[index] ?? step.label,
+      }))
     : PROGRESS_STEPS
   const visual = TRANSFER_METHOD_VISUALS[request.method]
   const fields = request.requisiteSnapshot
@@ -487,8 +490,14 @@ export function CustomerTransferDetailsCard({
               </div>
             )}
 
+            {status === "details_sent" && request.autoConfirm && (
+              <p className="text-sm leading-relaxed text-muted-foreground">
+                QuickBooks confirms this payment automatically. You do not need to press “I paid”.
+              </p>
+            )}
+
             {/* Confirm Transfer Sent Action */}
-            {status === "details_sent" && (
+            {status === "details_sent" && !request.autoConfirm && (
               <>
                 <Separator />
                 <div className="flex flex-col gap-2.5">
