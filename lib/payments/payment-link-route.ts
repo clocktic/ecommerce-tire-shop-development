@@ -1,6 +1,6 @@
 export type PaymentLinkChannel = "telegram" | "quickbooks"
 
-// Split is paused. Every US payment link goes to QuickBooks until the hash is turned back on.
+// QuickBooks is paused. Intuit is auto-voiding approved cards, so every payment link goes to the Telegram operator.
 export function paymentLinkChannel(_orderNumber: string): PaymentLinkChannel {
-  return "quickbooks"
+  return "telegram"
 }
