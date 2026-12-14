@@ -236,6 +236,7 @@ export const manualTransferSettings = pgTable("manual_transfer_settings", {
   zelleEnabled: boolean("zelle_enabled").notNull().default(true),
   wireEnabled: boolean("wire_enabled").notNull().default(true),
   paymentLinkEnabled: boolean("payment_link_enabled").notNull().default(true),
+  paymentLinkTurn: text("payment_link_turn"),
   checkoutTitle: text("checkout_title"),
   checkoutNotice: text("checkout_notice"),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),

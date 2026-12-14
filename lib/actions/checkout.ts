@@ -194,7 +194,7 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResu
     input.paymentProvider === "sepa"
   const paymentRoute =
     manualMethod === "payment_link" && store.market === "us"
-      ? paymentLinkChannel(orderNumber)
+      ? await paymentLinkChannel()
       : manualMethod === "payment_link"
         ? "telegram"
         : null
