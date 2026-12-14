@@ -159,7 +159,7 @@ export function isManualTransferEnabledForMarket(
 ): boolean {
   if (!settings.enabled) return false
   if (market === "us" && !settings.enabledUs) return false
-  if (market === "eu" && !settings.enabledEu) return false
+  if (market === "eu") return settings.enabledEu && settings.paymentLinkEnabled
   return (
     settings.achEnabled ||
     settings.zelleEnabled ||
@@ -175,9 +175,11 @@ export function getEnabledManualTransferMethods(
   if (!isManualTransferEnabledForMarket(settings, market)) return []
   const list: ManualTransferMethod[] = []
   if (settings.paymentLinkEnabled) list.push("payment_link")
-  if (settings.achEnabled) list.push("ach")
-  if (settings.zelleEnabled) list.push("zelle")
-  if (settings.wireEnabled) list.push("wire")
+  if (market === "us") {
+    if (settings.achEnabled) list.push("ach")
+    if (settings.zelleEnabled) list.push("zelle")
+    if (settings.wireEnabled) list.push("wire")
+  }
   return list
 }
 
