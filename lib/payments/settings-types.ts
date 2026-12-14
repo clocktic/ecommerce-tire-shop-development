@@ -22,7 +22,7 @@ export const DEFAULT_PAYMENT_SETTINGS: PaymentMethodSettings = {
   squareUs: false,
   zenUs: false,
   ngeniusEu: true,
-  csscapitalEu: true,
+  csscapitalEu: false,
   sepaEu: false,
   authorizenetUs: true,
   authorizenetEu: true,
