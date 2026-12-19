@@ -21,7 +21,11 @@ type GarageContextValue = {
   clearActive: () => void
 }
 
-const GarageContext = createContext<GarageContextValue | null>(null)
+const globalForGarage = globalThis as typeof globalThis & {
+  __tiresshopGarageContext?: ReturnType<typeof createContext<GarageContextValue | null>>
+}
+const GarageContext = globalForGarage.__tiresshopGarageContext ?? createContext<GarageContextValue | null>(null)
+globalForGarage.__tiresshopGarageContext = GarageContext
 
 function persistCookie(selection: GarageSelection | null) {
   if (selection) {

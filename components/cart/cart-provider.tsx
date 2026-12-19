@@ -24,7 +24,11 @@ type CartContextValue = {
   clear: () => void
 }
 
-const CartContext = createContext<CartContextValue | null>(null)
+const globalForCart = globalThis as typeof globalThis & {
+  __tiresshopCartContext?: ReturnType<typeof createContext<CartContextValue | null>>
+}
+const CartContext = globalForCart.__tiresshopCartContext ?? createContext<CartContextValue | null>(null)
+globalForCart.__tiresshopCartContext = CartContext
 
 export const MAX_QUANTITY = 8
 
