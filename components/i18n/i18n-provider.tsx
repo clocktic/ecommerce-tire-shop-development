@@ -7,7 +7,13 @@ import type { Extras } from "@/lib/i18n/extras"
 
 type I18nValue = { store: Store; t: Dictionary; x: Extras; intl: string }
 
-const I18nContext = createContext<I18nValue | null>(null)
+// Keep one context object if the dev bundler evaluates this module twice.
+// Otherwise the provider and useI18n bind to different contexts and the hook throws.
+const globalForI18n = globalThis as typeof globalThis & {
+  __tiresshopI18nContext?: ReturnType<typeof createContext<I18nValue | null>>
+}
+const I18nContext = globalForI18n.__tiresshopI18nContext ?? createContext<I18nValue | null>(null)
+globalForI18n.__tiresshopI18nContext = I18nContext
 
 // Only the active store's dictionary reaches the client.
 export function I18nProvider({ children, ...value }: I18nValue & { children: React.ReactNode }) {
