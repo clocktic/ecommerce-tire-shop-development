@@ -377,8 +377,11 @@ function isOperatorPrivateChat(msg: PaymentLinkTelegramMessage): boolean {
 
 function isAllowedOperator(userId: number | undefined): boolean {
   if (!userId) return false
-  const { operatorIds } = getPaymentLinkBotCredentials()
-  return operatorIds.includes(String(userId))
+  const { operatorIds, chatIds } = getPaymentLinkBotCredentials()
+  const id = String(userId)
+  // A private payment chat id is that operator's user id. They receive the request,
+  // so they must be able to reply even if the operator list was not updated.
+  return operatorIds.includes(id) || chatIds.includes(id)
 }
 
 async function answerCallback(id: string, text: string): Promise<void> {
@@ -394,7 +397,7 @@ export async function handlePaymentLinkTelegramUpdate(update: PaymentLinkTelegra
       return
     }
     if (!isAllowedOperator(callback.from.id)) {
-      await answerCallback(callback.id, "Нет доступа")
+      await answerCallback(callback.id, `Нет доступа. Ваш user id: ${callback.from.id}`)
       return
     }
     const [target] = await db
@@ -456,7 +459,11 @@ export async function handlePaymentLinkTelegramUpdate(update: PaymentLinkTelegra
     return
   }
   if (!isAllowedOperator(msg.from?.id)) {
-    await reply(msg.chat.id, `Нет доступа. Ссылку может отправить только разрешённый оператор.`, msg.message_id)
+    await reply(
+      msg.chat.id,
+      `Нет доступа. Ваш user id: <code>${msg.from?.id ?? "—"}</code>. Ссылку может отправить только разрешённый оператор.`,
+      msg.message_id,
+    )
     return
   }
 
