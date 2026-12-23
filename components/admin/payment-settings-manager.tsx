@@ -59,6 +59,13 @@ const US_METHODS: MethodItem[] = [
 
 const EU_METHODS: MethodItem[] = [
   {
+    key: "redsysEu",
+    provider: "redsys",
+    title: "Redsys (Карта)",
+    description: "Оплата картами для Европы через Redsys. Покупатель переходит на защищённую страницу 3D Secure.",
+    badges: ["VISA", "Mastercard", "3D Secure", "EUR"],
+  },
+  {
     key: "csscapitalEu",
     provider: "csscapital",
     title: "CSS Capital (Visa / Mastercard)",

@@ -10,6 +10,7 @@ import { PayButton } from "@/components/checkout/pay-button"
 import {
   getCssCapitalCopy,
   getPaymentMethodCopy,
+  getRedsysCopy,
   PaymentMethodSelector,
   SHOPIFY_CHECKOUT_ENABLED,
   type PaymentChoice,
@@ -65,6 +66,8 @@ export function CheckoutForm({
   const initialChoice: PaymentChoice =
     enabledManualMethods.includes("payment_link")
       ? "manual_payment_link"
+      : market === "eu" && isMethodEnabledForMarket(paymentSettings, "redsys", "eu")
+      ? "redsys"
       : market === "eu" && isMethodEnabledForMarket(paymentSettings, "csscapital", "eu")
       ? "csscapital"
       : market === "eu" && isMethodEnabledForMarket(paymentSettings, "ngenius", "eu")
@@ -166,6 +169,8 @@ export function CheckoutForm({
                   ? "sepa"
                   : market === "eu" && paymentChoice === "csscapital"
                     ? "csscapital"
+                  : market === "eu" && paymentChoice === "redsys"
+                    ? "redsys"
                   : market === "eu" && paymentChoice === "ngenius"
                     ? "ngenius"
                     : market === "us" && paymentChoice === "square"
@@ -457,6 +462,15 @@ export function CheckoutForm({
                 {pending
                   ? x.checkout.placing
                   : getPaymentMethodCopy(store.lang).ngeniusCta}
+              </PayButton>
+            ) : undefined
+          }
+          redsysAction={
+            isEu ? (
+              <PayButton pending={pending}>
+                {pending
+                  ? x.checkout.placing
+                  : getRedsysCopy(store.lang).cta}
               </PayButton>
             ) : undefined
           }
