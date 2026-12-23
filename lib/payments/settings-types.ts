@@ -10,6 +10,7 @@ export interface PaymentMethodSettings {
   sepaEu: boolean
   authorizenetUs: boolean
   authorizenetEu: boolean
+  redsysEu: boolean
 }
 
 export type PaymentSettingKey = keyof PaymentMethodSettings
@@ -26,6 +27,7 @@ export const DEFAULT_PAYMENT_SETTINGS: PaymentMethodSettings = {
   sepaEu: false,
   authorizenetUs: true,
   authorizenetEu: true,
+  redsysEu: true,
 }
 
 export type PaymentProviderKey =
@@ -37,6 +39,7 @@ export type PaymentProviderKey =
   | "csscapital"
   | "sepa"
   | "authorizenet"
+  | "redsys"
 
 export interface PaymentProviderEnvStatus {
   paypal: boolean
@@ -47,6 +50,7 @@ export interface PaymentProviderEnvStatus {
   csscapital: boolean
   sepa: boolean
   authorizenet: boolean
+  redsys: boolean
 }
 
 export function isMethodEnabledForMarket(
@@ -81,9 +85,11 @@ export function isMethodEnabledForMarket(
       return settings.csscapitalEu
     case "sepa":
       return settings.sepaEu
-    case "authorizenet":
-      return settings.authorizenetEu
-    default:
+case "authorizenet":
+        return settings.authorizenetEu
+      case "redsys":
+        return settings.redsysEu
+      default:
       return false
   }
 }

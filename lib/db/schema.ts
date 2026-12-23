@@ -217,6 +217,21 @@ export const paymentMethodSettings = pgTable("payment_method_settings", {
   sepaEu: boolean("sepa_eu").notNull().default(false),
   authorizenetUs: boolean("authorizenet_us").notNull().default(true),
   authorizenetEu: boolean("authorizenet_eu").notNull().default(true),
+  redsysEu: boolean("redsys_eu").notNull().default(true),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+})
+
+export const redsysPayments = pgTable("redsys_payments", {
+  orderId: text("order_id").primaryKey(),
+  redsysOrder: text("redsys_order").notNull().unique(),
+  amount: text("amount").notNull(),
+  currency: text("currency").notNull(),
+  merchantCode: text("merchant_code").notNull(),
+  terminal: text("terminal").notNull(),
+  status: text("status").notNull().default("pending"),
+  responseCode: text("response_code"),
+  authorisationCode: text("authorisation_code"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 })
 

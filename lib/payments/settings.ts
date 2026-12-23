@@ -4,6 +4,7 @@ import { eq } from "drizzle-orm"
 import { db } from "@/lib/db"
 import { paymentMethodSettings } from "@/lib/db/schema"
 import { isAuthorizeNetConfigured } from "@/lib/payments/authorizenet"
+import { ensureRedsysStorage, isRedsysConfigured } from "@/lib/payments/redsys"
 import { isCssCapitalConfigured } from "@/lib/payments/csscapital"
 import {
   DEFAULT_PAYMENT_SETTINGS,
@@ -35,9 +36,34 @@ export async function getPaymentSettings(): Promise<PaymentMethodSettings> {
       sepaEu: row.sepaEu,
       authorizenetUs: row.authorizenetUs,
       authorizenetEu: row.authorizenetEu,
+      redsysEu: row.redsysEu,
     }
   } catch {
-    return { ...DEFAULT_PAYMENT_SETTINGS }
+    try {
+      await ensureRedsysStorage()
+      const [row] = await db
+        .select()
+        .from(paymentMethodSettings)
+        .where(eq(paymentMethodSettings.id, ROW_ID))
+        .limit(1)
+      if (!row) return { ...DEFAULT_PAYMENT_SETTINGS }
+      return {
+        paypalUs: row.paypalUs,
+        paypalEu: row.paypalEu,
+        shopifyUs: row.shopifyUs,
+        shopifyEu: row.shopifyEu,
+        squareUs: row.squareUs,
+        zenUs: row.zenUs,
+        ngeniusEu: row.ngeniusEu,
+        csscapitalEu: row.csscapitalEu,
+        sepaEu: row.sepaEu,
+        authorizenetUs: row.authorizenetUs,
+        authorizenetEu: row.authorizenetEu,
+        redsysEu: row.redsysEu,
+      }
+    } catch {
+      return { ...DEFAULT_PAYMENT_SETTINGS }
+    }
   }
 }
 
@@ -57,9 +83,11 @@ export async function updatePaymentSettings(
     sepaEu: Boolean(next.sepaEu),
     authorizenetUs: Boolean(next.authorizenetUs),
     authorizenetEu: Boolean(next.authorizenetEu),
+    redsysEu: Boolean(next.redsysEu),
     updatedAt: new Date(),
   }
 
+  await ensureRedsysStorage()
   await db
     .insert(paymentMethodSettings)
     .values(payload)
@@ -77,6 +105,7 @@ export async function updatePaymentSettings(
         sepaEu: payload.sepaEu,
         authorizenetUs: payload.authorizenetUs,
         authorizenetEu: payload.authorizenetEu,
+        redsysEu: payload.redsysEu,
         updatedAt: payload.updatedAt,
       },
     })
@@ -93,6 +122,7 @@ export async function updatePaymentSettings(
     sepaEu: payload.sepaEu,
     authorizenetUs: payload.authorizenetUs,
     authorizenetEu: payload.authorizenetEu,
+    redsysEu: payload.redsysEu,
   }
 }
 
@@ -102,6 +132,7 @@ export function paymentSettingsForStorefront(
   return {
     ...settings,
     csscapitalEu: settings.csscapitalEu && isCssCapitalConfigured(),
+    redsysEu: settings.redsysEu && isRedsysConfigured(),
   }
 }
 
@@ -129,5 +160,6 @@ export function getPaymentProviderEnvStatus(): PaymentProviderEnvStatus {
     csscapital: isCssCapitalConfigured(),
     sepa: true,
     authorizenet: isAuthorizeNetConfigured(),
+    redsys: isRedsysConfigured(),
   }
 }

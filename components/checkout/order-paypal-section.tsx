@@ -8,6 +8,7 @@ import { PayButton } from "@/components/checkout/pay-button"
 import {
   getCssCapitalCopy,
   getPaymentMethodCopy,
+  getRedsysCopy,
   PaymentMethodSelector,
   type PaymentChoice,
 } from "@/components/checkout/payment-method-selector"
@@ -43,6 +44,7 @@ export function OrderPayPalSection({
   const [loadingShopify, setLoadingShopify] = useState(false)
   const [loadingNgenius, setLoadingNgenius] = useState(false)
   const [loadingCssCapital, setLoadingCssCapital] = useState(false)
+  const [loadingRedsys, setLoadingRedsys] = useState(false)
   const [loadingZen, setLoadingZen] = useState(false)
   const isEu = market === "eu"
 
@@ -95,6 +97,25 @@ export function OrderPayPalSection({
       }
     } finally {
       setLoadingZen(false)
+    }
+  }
+
+  const handleRedsysPay = async () => {
+    if (loadingRedsys) return
+    setLoadingRedsys(true)
+    try {
+      const res = await fetch("/api/payments/redsys/checkout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ orderNumber }),
+      })
+      const data = (await res.json()) as { ok?: boolean; forwardUrl?: string }
+      if (res.ok && data.ok && data.forwardUrl) {
+        redirectTo(data.forwardUrl)
+        return
+      }
+    } finally {
+      setLoadingRedsys(false)
     }
   }
 
@@ -198,6 +219,17 @@ export function OrderPayPalSection({
               onClick={handleZenPay}
             >
               {getPaymentMethodCopy(lang).ngeniusCta}
+            </PayButton>
+          ) : undefined
+        }
+        redsysAction={
+          isEu ? (
+            <PayButton
+              type="button"
+              pending={loadingRedsys}
+              onClick={handleRedsysPay}
+            >
+              {getRedsysCopy(lang).cta}
             </PayButton>
           ) : undefined
         }

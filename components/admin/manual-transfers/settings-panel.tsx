@@ -71,6 +71,7 @@ export function SettingsPanel({
   ].filter(Boolean) as string[]
 
   const activeStandardEu = [
+    paymentSettings.redsysEu && "Redsys",
     paymentSettings.csscapitalEu && "CSS Capital",
     paymentSettings.ngeniusEu && "N-Genius",
     paymentSettings.authorizenetEu && "Authorize.net",

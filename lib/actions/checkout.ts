@@ -21,6 +21,7 @@ import {
 import { createCssCapitalPayment, customerIp } from "@/lib/payments/csscapital"
 import { toE164 } from "@/lib/payments/csscapital-shared"
 import { createNgeniusHostedOrder } from "@/lib/payments/ngenius"
+import { createRedsysPayment, isRedsysConfigured } from "@/lib/payments/redsys"
 import { buildOrderNotes, SEPA_CHECKOUT_ENABLED, SEPA_NOTE_TAG } from "@/lib/payments/sepa"
 import { createShopifyCheckoutSession } from "@/lib/payments/shopify"
 import { createSquarePaymentLink } from "@/lib/payments/square"
@@ -69,6 +70,7 @@ export type PlaceOrderInput = {
     | "zen"
     | "ngenius"
     | "csscapital"
+    | "redsys"
     | "shopify"
     | "paypal"
     | "stripe"
@@ -292,12 +294,21 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResu
     !isPayPal &&
     input.paymentProvider === "authorizenet"
   const isCssCapital = wantsCssCapital
+  const isRedsys =
+    !manualMethod &&
+    store.market === "eu" &&
+    isMethodEnabledForMarket(paymentSettings, "redsys", "eu") &&
+    isRedsysConfigured() &&
+    !isSepa &&
+    !isCssCapital &&
+    input.paymentProvider === "redsys"
   const isNgenius =
     !manualMethod &&
     isMethodEnabledForMarket(paymentSettings, "ngenius", store.market) &&
     !isSepa &&
     !isAuthorizeNet &&
     !isCssCapital &&
+    !isRedsys &&
     (input.paymentProvider === "ngenius" || input.paymentProvider === undefined)
   const isSquare =
     !manualMethod &&
@@ -318,7 +329,9 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResu
     !isAuthorizeNet &&
     !isNgenius &&
     !isCssCapital &&
+    !isRedsys &&
     input.paymentProvider !== "csscapital" &&
+    input.paymentProvider !== "redsys" &&
     !isSepa &&
     !isZen &&
     !isSquare
@@ -326,6 +339,10 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResu
   const authorizeNetForwardUrl = isAuthorizeNet
     ? buildAuthorizeNetRedirectUrl(orderNumber)
     : null
+
+  const redsysSession = isRedsys
+    ? await createRedsysPayment(orderNumber)
+    : ({ ok: false as const, error: "Skipped" })
 
   const cssCapitalSession = isCssCapital && cssIp
     ? await createCssCapitalPayment(orderNumber, cssIp)
@@ -465,6 +482,8 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResu
                   ? "Card (Zen Payments)"
                   : cssCapitalSession.ok
                     ? "Card (CSS Capital)"
+                    : redsysSession.ok
+                      ? "Card (Redsys)"
                     : ngeniusSession.ok
                     ? "Card (N-Genius)"
                     : shopifySession.ok
@@ -484,6 +503,8 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResu
                 ? "Перенаправлен на оплату картой (Zen Payments)"
                 : cssCapitalSession.ok
                   ? "Перенаправлен на оплату картой (CSS Capital)"
+                  : redsysSession.ok
+                    ? "Перенаправлен на оплату картой (Redsys)"
                   : ngeniusSession.ok
                   ? "Перенаправлен на оплату картой (N-Genius)"
                   : shopifySession.ok
@@ -534,6 +555,10 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResu
 
   if (cssCapitalSession.ok) {
     return { ok: true, orderNumber, forwardUrl: cssCapitalSession.forwardUrl }
+  }
+
+  if (redsysSession.ok) {
+    return { ok: true, orderNumber, forwardUrl: redsysSession.forwardUrl }
   }
 
   if (ngeniusSession.ok) {

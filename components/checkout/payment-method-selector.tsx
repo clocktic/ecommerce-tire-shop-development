@@ -33,6 +33,7 @@ export type PaymentChoice =
   | "zen"
   | "ngenius"
   | "csscapital"
+  | "redsys"
   | "sepa"
   | "card"
   | "paypal"
@@ -286,6 +287,55 @@ const CSS_COPY: Record<ContentLang, { title: string; sub: string; cta: string; n
   },
 }
 
+const REDSYS_COPY: Record<ContentLang, { title: string; sub: string; cta: string; note: string }> = {
+  en: {
+    title: "Credit / Debit Card",
+    sub: "Pay securely by Visa or Mastercard with 3D Secure",
+    cta: "Pay by card",
+    note: "Redirects to the encrypted Redsys card payment page.",
+  },
+  de: {
+    title: "Kredit- / Debitkarte",
+    sub: "Sicher mit Visa oder Mastercard und 3D Secure bezahlen",
+    cta: "Mit Karte bezahlen",
+    note: "Leitet zur verschlüsselten Redsys-Kartenzahlung weiter.",
+  },
+  fr: {
+    title: "Carte bancaire",
+    sub: "Payez en toute sécurité par Visa ou Mastercard avec 3D Secure",
+    cta: "Payer par carte",
+    note: "Redirige vers la page sécurisée Redsys de paiement par carte.",
+  },
+  it: {
+    title: "Carta di credito / debito",
+    sub: "Paga in sicurezza con Visa o Mastercard con 3D Secure",
+    cta: "Paga con carta",
+    note: "Reindirizza alla pagina crittografata Redsys di pagamento con carta.",
+  },
+  es: {
+    title: "Tarjeta de crédito / débito",
+    sub: "Paga de forma segura con Visa o Mastercard con 3D Secure",
+    cta: "Pagar con tarjeta",
+    note: "Redirige a la pasarela cifrada Redsys de pago con tarjeta.",
+  },
+  "es-419": {
+    title: "Tarjeta de crédito / débito",
+    sub: "Paga de forma segura con Visa o Mastercard con 3D Secure",
+    cta: "Pagar con tarjeta",
+    note: "Redirige a la pasarela cifrada Redsys de pago con tarjeta.",
+  },
+  nl: {
+    title: "Creditcard / Betaalkaart",
+    sub: "Betaal veilig met Visa of Mastercard met 3D Secure",
+    cta: "Betalen met kaart",
+    note: "Leidt door naar de versleutelde Redsys-kaartbetaalpagina.",
+  },
+}
+
+export function getRedsysCopy(lang: string) {
+  return REDSYS_COPY[lang as ContentLang] ?? REDSYS_COPY.en
+}
+
 export function getCssCapitalCopy(lang: string) {
   return CSS_COPY[lang as ContentLang] ?? CSS_COPY.en
 }
@@ -307,6 +357,7 @@ export function PaymentMethodSelector({
   zenAction,
   ngeniusAction,
   cssCapitalAction,
+  redsysAction,
   sepaAction,
   cardAction,
   paypalAction,
@@ -324,6 +375,7 @@ export function PaymentMethodSelector({
   zenAction?: React.ReactNode
   ngeniusAction?: React.ReactNode
   cssCapitalAction?: React.ReactNode
+  redsysAction?: React.ReactNode
   sepaAction?: React.ReactNode
   cardAction: React.ReactNode
   paypalAction: React.ReactNode
@@ -358,6 +410,8 @@ export function PaymentMethodSelector({
     isMethodEnabledForMarket(effectiveSettings, "zen", market) && Boolean(zenAction)
   const showCssCapital =
     isMethodEnabledForMarket(effectiveSettings, "csscapital", market) && Boolean(cssCapitalAction)
+  const showRedsys =
+    isMethodEnabledForMarket(effectiveSettings, "redsys", market) && Boolean(redsysAction)
   const showNgenius =
     isMethodEnabledForMarket(effectiveSettings, "ngenius", market) && Boolean(ngeniusAction)
   const showSepa =
@@ -368,6 +422,8 @@ export function PaymentMethodSelector({
   const fallbackChoice: PaymentChoice =
     showManualPaymentLink
       ? "manual_payment_link"
+      : !isUs && showRedsys
+      ? "redsys"
       : !isUs && showCssCapital
       ? "csscapital"
       : !isUs && showNgenius
@@ -402,6 +458,8 @@ export function PaymentMethodSelector({
           ? fallbackChoice
           : rawChoice === "csscapital" && !showCssCapital
             ? fallbackChoice
+          : rawChoice === "redsys" && !showRedsys
+            ? fallbackChoice
           : rawChoice === "ngenius" && !showNgenius
             ? fallbackChoice
             : rawChoice === "sepa" && !showSepa
@@ -425,6 +483,7 @@ export function PaymentMethodSelector({
   }
   const c = getPaymentMethodCopy(lang)
   const css = getCssCapitalCopy(lang)
+  const redsys = getRedsysCopy(lang)
   const sepaCopy = getSepaCopy(lang)
   const manualCopy = getManualTransferCopy(lang)
 
@@ -830,6 +889,59 @@ export function PaymentMethodSelector({
                 {zenAction}
                 <p className="text-center text-[11px] leading-snug text-muted-foreground">
                   {c.ngeniusRedirectNote}
+                </p>
+              </div>
+            )}
+          </div>
+        )}
+        {showRedsys && (
+          <div
+            className={cn(
+              "order-first rounded-lg border transition-colors",
+              choice === "redsys"
+                ? "border-primary/80 bg-muted/70 shadow-[0_0_0_1px_rgba(220,38,38,0.25)]"
+                : "border-border bg-muted/35 hover:border-border/80",
+            )}
+          >
+            <button
+              type="button"
+              onClick={() => setChoice("redsys")}
+              className="flex w-full items-start gap-2.5 p-3 text-left sm:gap-3 sm:p-3.5"
+            >
+              <span
+                className={cn(
+                  "mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full border",
+                  choice === "redsys"
+                    ? "border-primary bg-primary text-primary-foreground"
+                    : "border-muted-foreground/50",
+                )}
+                aria-hidden="true"
+              >
+                {choice === "redsys" && <span className="size-1.5 rounded-full bg-white" />}
+              </span>
+              <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+                <span className="text-sm font-semibold leading-snug text-foreground">
+                  {redsys.title}
+                </span>
+                <div className="flex flex-wrap items-center gap-1">
+                  <span className="rounded border border-border/80 bg-background/80 px-1.5 py-0.5 font-mono text-[10px] font-bold tracking-tight text-foreground">
+                    VISA
+                  </span>
+                  <span className="rounded border border-border/80 bg-background/80 px-1.5 py-0.5 font-mono text-[10px] font-bold tracking-tight text-foreground">
+                    Mastercard
+                  </span>
+                  <span className="rounded border border-border/80 bg-background/80 px-1.5 py-0.5 font-mono text-[10px] font-semibold tracking-tight text-muted-foreground">
+                    3D Secure
+                  </span>
+                </div>
+                <p className="text-xs leading-snug text-muted-foreground">{redsys.sub}</p>
+              </div>
+            </button>
+            {choice === "redsys" && (
+              <div className="flex flex-col gap-2 border-t border-border/60 px-3 pt-3 pb-3 sm:px-3.5 sm:pb-3.5">
+                {redsysAction}
+                <p className="text-center text-[11px] leading-snug text-muted-foreground">
+                  {redsys.note}
                 </p>
               </div>
             )}
